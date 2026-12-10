@@ -20,6 +20,7 @@ const repo = resolve(here, "../..");
 const release = join(repo, "vendor/unkernel-release/v0.3.0-261208-e33fa0c");
 
 /** URL prefix -> directory (or file), for serving straight from the tree. */
+const fallback = join(here, "fallback.html");
 const devMounts = [
 	["/shell/", join(here, "shell")],
 	["/sdk/", join(repo, ".cache/demo/sdk/package/dist")],
@@ -56,7 +57,7 @@ export function startServer(port = 8000, { site = process.env.SITE, coi = !proce
 	const server = createServer((req, res) => {
 		const url = new URL(req.url, "http://x");
 		let path = url.pathname;
-		if (!root && (path === "/" || path === "/shell")) path = "/shell/";
+		if (!root && path === "/shell") path = "/shell/";
 		if (path.endsWith("/")) path += "index.html";
 		let file = resolvePath(mounts, path);
 		let status = 200;
@@ -67,6 +68,10 @@ export function startServer(port = 8000, { site = process.env.SITE, coi = !proce
 			"Cache-Control": "no-store",
 		} : { "Cache-Control": "no-store" };
 		let st = statFile(file);
+		if (!st && !root && !/^\/(shell|sdk|img)\//.test(url.pathname)) {
+			// The server in the tab owns this path; we only see it when the worker was skipped.
+			file = fallback; st = statFile(file); status = 404;
+		}
 		if (!st && root) {
 			// GitHub Pages: a directory without its slash redirects; else 404.html.
 			if (statFile(join(root, path, "index.html"))) {

@@ -29,6 +29,7 @@ export SITE=.cache/site          # test the built site (else the tree, see serve
 node demo/web/test/e2e.mjs       # boot, bases UI, install marki, iframe + second tab, asleep page
 node demo/web/test/passkey.mjs   # invite, passkey registration, sign-in, install from the UI
 node demo/web/test/guide.mjs     # the getting-started bar, start to finish
+node demo/web/test/bypass.mjs    # a page load that skips the service worker is retried once
 node demo/web/test/persist.mjs   # reload keeps state, follower tab, reset
 NO_COI=1 node demo/web/test/e2e.mjs   # host without COOP/COEP headers
 spikes/run-guest.sh spikes/guest/spike1-e2e.sh   # same flow in Node, no browser

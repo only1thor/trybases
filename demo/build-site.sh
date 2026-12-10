@@ -26,15 +26,8 @@ cp -r "$IMG/payload" "$SITE/img/payload"
 
 # Before the Service Worker takes over, / and unknown paths (a bookmarked
 # /s/<name>/ link) land on the static host: send them to the shell.
-for f in index.html 404.html; do
-	cat > "$SITE/$f" <<'HTML'
-<!doctype html>
-<meta charset="utf-8">
-<title>bases</title>
-<script>location.replace("/shell/")</script>
-<p>Starting your server: <a href="/shell/">open bases</a>.</p>
-HTML
-done
+# A request that skipped the worker (hard reload, devtools) is retried once.
+for f in index.html 404.html; do cp "$R/demo/web/fallback.html" "$SITE/$f"; done
 
 big="$(find "$SITE" -type f -size +95M)"
 [ -z "$big" ] || { echo "build-site: files over GitHub Pages' 100 MB limit:" "$big" >&2; exit 1; }

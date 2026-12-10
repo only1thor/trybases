@@ -142,6 +142,8 @@ async function onRelay(event) {
 	const d = event.data, port = event.ports[0];
 	if (d?.t === "sw-error") { console.warn(`[sw] relay failed: ${d.message}`); return; }
 	if (!port || d?.t !== "bases-fetch" || !vm) return; // not ours, or not booted: another shell may answer
+	// This page load went through the worker: forget an earlier skip (fallback.html).
+	if (d.mode === "navigate") sessionStorage.removeItem(`bases-demo-bypass:${d.path}`);
 	port.postMessage({ t: "accept" });
 	let cancelled = false;
 	port.onmessage = (e) => { if (e.data?.t === "cancel") cancelled = true; };

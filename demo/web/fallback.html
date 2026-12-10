@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- What the static host answers for paths that belong to the server in the
+     tab (/, /services, /s/<name>/...) when a request did not go through the
+     Service Worker: a first visit, a hard reload (Ctrl+Shift+R), or a browser
+     or devtools setting that skips workers. Published as index.html and
+     404.html; the dev server sends it for such paths. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bases</title>
+<body style="font:16px/1.5 system-ui,sans-serif;max-width:34em;margin:3em auto;padding:0 1em">
+<p id="msg">Starting your server…</p>
+<script type="module">
+const msg = document.getElementById("msg");
+const path = location.pathname + location.search;
+const framed = window.top !== window;
+const reg = await navigator.serviceWorker?.getRegistration("/").catch(() => null);
+if (!reg?.active) {
+	// First visit: the shell installs the worker and boots the server.
+	if (!framed) location.replace("/shell/");
+	else msg.textContent = "Your server is not running in this tab.";
+} else {
+	// The worker is there but this request skipped it: load it again, once.
+	const key = `bases-demo-bypass:${path}`;
+	const recent = Number(sessionStorage.getItem(key) || 0) > Date.now() - 15000;
+	console.warn(`[bases] ${path} reached the static host, not the service worker${recent ? " (again)" : ""}.` +
+		' In Firefox, check that devtools\' "Disable HTTP cache" is off: it also turns off service workers.');
+	if (!recent) {
+		sessionStorage.setItem(key, String(Date.now()));
+		location.reload();
+	} else {
+		sessionStorage.removeItem(key);
+		msg.innerHTML = "This page did not reach your server: the browser skipped this site's service worker. " +
+			"If developer tools are open, check that caching and service workers are not disabled. " +
+			'<a href="">Try again</a>' + (framed ? "" : ' or <a href="/shell/">open the server tab</a>') + ".";
+	}
+}
+</script>

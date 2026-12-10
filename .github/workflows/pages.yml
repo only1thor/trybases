@@ -77,6 +77,7 @@ jobs:
           NO_COI=1 node test/e2e.mjs   # host without COOP/COEP: the worker adds them
           node test/passkey.mjs
           node test/guide.mjs
+          node test/bypass.mjs
           node test/persist.mjs
 
       - uses: actions/upload-pages-artifact@v4

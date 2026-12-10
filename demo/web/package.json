@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test:unit": "node --test test/*.test.mjs",
-    "test:browser": "node test/e2e.mjs && node test/passkey.mjs && node test/guide.mjs && node test/persist.mjs"
+    "test:browser": "node test/e2e.mjs && node test/passkey.mjs && node test/guide.mjs && node test/persist.mjs && node test/bypass.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.65.2"
