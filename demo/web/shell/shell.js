@@ -4,6 +4,10 @@
 import "/shell/compat.js";
 import { createKernel } from "/sdk/web.mjs";
 import { CookieJar } from "/shell/cookies.js";
+import { installSplitFetch } from "/shell/splitdisk.js";
+
+// The payload disk is published as chunk files; the SDK reads it as one image.
+installSplitFetch("/img/payload.ext4", "/img/payload.json");
 
 const ROUTER_PORT = 8080;
 const $ = (id) => document.getElementById(id);

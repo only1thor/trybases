@@ -54,4 +54,8 @@ Note what breaks and in which browser.
   act) do not work yet: needs the guest-side hosts/TLS trick.
 - No onboarding UI yet. Bundled apps install from the bases UI by name
   (`marki`); the first invite still comes from the console.
-- The payload is 223 MiB, read lazily; first boot fetches only what it reads.
+- The payload (223 MiB) is published as 32 MiB chunk files plus
+  `img/payload.json` (GitHub Pages caps files at 100 MB); the shell
+  reassembles the byte ranges the VM asks for, and first boot fetches only
+  what it reads. The dev server serves only the chunks, so local runs test
+  that path.

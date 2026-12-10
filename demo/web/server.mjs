@@ -19,7 +19,9 @@ const mounts = [
 	["/shell/", join(here, "shell")],
 	["/sdk/", join(repo, ".cache/demo/sdk/package/dist")],
 	["/img/alpine.erofs", join(release, "alpine.erofs")],
-	["/img/payload.ext4", join(repo, ".cache/demo/payload.ext4")],
+	// The payload only as chunk files (as on GitHub Pages), never whole.
+	["/img/payload.json", join(repo, ".cache/demo/img/payload.json")],
+	["/img/payload/", join(repo, ".cache/demo/img/payload")],
 	["/sw.js", join(here, "sw.js")],
 ];
 

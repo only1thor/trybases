@@ -15,3 +15,6 @@ SIZE_MB=$(( $(du -sm "$STAGE" | cut -f1) * 13 / 10 + 32 ))
 rm -f "$OUT/payload.ext4"
 mke2fs -q -t ext4 -L basespayload -O ^has_journal -E root_owner=0:0 -d "$STAGE" "$OUT/payload.ext4" "${SIZE_MB}M"
 echo "payload: $OUT/payload.ext4 (${SIZE_MB} MiB)"
+# Static hosts cap file sizes (GitHub Pages: 100 MB): publish the image as
+# chunk files; the shell reassembles ranges (demo/web/shell/splitdisk.js).
+node "$R/demo/split-image.mjs" "$OUT/payload.ext4" "$OUT/img" payload 32
