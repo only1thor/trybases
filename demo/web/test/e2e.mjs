@@ -35,6 +35,10 @@ try {
 
 	await frame.goto(`${origin}/s/marki/`);
 	check("marki in iframe", /Welcome to your wiki/.test(await frame.content()), await frame.title());
+	const html = await frame.content();
+	check("marki CSS urls rewritten in the browser", html.includes("url('/s/marki/static/fonts/") && !html.includes("url('/static/"), (html.match(/url\('[^']*/) ?? ["none"])[0]);
+	const fontsLoaded = await frame.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter((f) => f.status === "loaded").length; });
+	check("marki web fonts load through the relay", fontsLoaded > 0, `${fontsLoaded} loaded`);
 
 	const tab2 = await ctx.newPage();
 	const resp = await tab2.goto(`${origin}/s/marki/`);
