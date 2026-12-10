@@ -45,9 +45,13 @@ Note what breaks and in which browser.
 
 ## Known limits (Phase 0)
 
-- Server state is in guest memory (tmpfs): a reload starts fresh. OPFS
-  persistence is next.
+- State is kept in this browser (IndexedDB, per origin): a reload keeps
+  users, sessions and services (running ones are started again). One tab
+  runs the server; other shell tabs show it. "Reset server" wipes it.
+  The last second or so of writes before closing the tab can be lost.
+- The dev server must keep running: disks are read lazily over HTTP.
 - Services that do OIDC discovery against the public URL (the SSO second
   act) do not work yet: needs the guest-side hosts/TLS trick.
-- No onboarding UI yet; installs go through the bases CLI via `basesDemo.exec`.
+- No onboarding UI yet. Bundled apps install from the bases UI by name
+  (`marki`); the first invite still comes from the console.
 - The payload is 223 MiB, read lazily; first boot fetches only what it reads.
