@@ -5,6 +5,7 @@ import "/shell/compat.js";
 import { createKernel } from "/sdk/web.mjs";
 import { CookieJar } from "/shell/cookies.js";
 import { startGuide } from "/shell/guide.js";
+import { authPopup, isAuthPath, signInPath } from "/shell/auth.js";
 import { installSplitFetch } from "/shell/splitdisk.js";
 
 // The payload disk is published as chunk files; the SDK reads it as one image.
@@ -120,6 +121,20 @@ async function boot() {
 	document.body.classList.add("ready");
 	$("app").src = "/";
 	startGuide({ exec: demo.exec, frame: $("app") });
+	watchSignIn();
+}
+
+/** With the guide hidden: offer sign-in (in a popup) when the frame lands on bases' login page. */
+function watchSignIn() {
+	const frame = $("app"), btn = $("signin");
+	const update = () => {
+		let path = "";
+		try { path = frame.contentWindow.location.pathname; } catch { /* not loaded */ }
+		btn.hidden = !isAuthPath(path) || !$("guide").hidden;
+	};
+	frame.addEventListener("load", update);
+	$("guide-close").addEventListener("click", update);
+	btn.addEventListener("click", () => authPopup(frame, () => signInPath(frame)).catch((err) => status(err.message)));
 }
 
 /** Relay one request from the Service Worker to the guest router. */

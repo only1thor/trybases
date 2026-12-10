@@ -3,6 +3,8 @@
 // through the first account (invite link + passkey), installing a bundled
 // app, and opening it. It reads the server's state with a hidden bases
 // command and the frame's location (same origin), and drives the frame.
+// Passkey steps run in a popup (auth.js).
+import { authPopup, isAuthPath, signInPath } from "/shell/auth.js";
 
 const HIDDEN_KEY = "bases-demo-guide-hidden";
 const STEPS = ["account", "app", "open"];
@@ -30,7 +32,7 @@ export function startGuide({ exec, frame }) {
 	action.addEventListener("click", async () => {
 		if (!onAction) return;
 		action.disabled = true;
-		try { await onAction(); } catch (err) { hint.textContent = `That did not work: ${err.message ?? err}`; }
+		try { await onAction(); refresh(); } catch (err) { hint.textContent = `That did not work: ${err.message ?? err}`; }
 		finally { action.disabled = false; }
 	});
 	frame.addEventListener("load", () => { if (fillApp) prefillInstall(); refresh(); });
@@ -81,22 +83,19 @@ export function startGuide({ exec, frame }) {
 	}
 
 	function render(st, path) {
-		const onAuth = path.startsWith("/login") || path.startsWith("/register");
 		clearInterval(poll); poll = 0;
 		if (st.users === 0) {
-			if (path.startsWith("/register")) {
-				return show("account", "Pick a username, then save a passkey when your browser or password manager asks.");
-			}
-			return show("account", "Your server has no users yet. Start with an invite link for yourself.",
-				"Get my invite link", async () => {
+			return show("account", "Your server has no users yet. A window opens where you pick a username and save a passkey.",
+				"Create first account", () => authPopup(frame, async () => {
 					const r = await exec("bases --config /etc/bases.yaml invite");
 					const url = r.stdout.trim();
 					if (r.exitCode !== 0 || !url) throw new Error("no invite link");
-					frame.src = new URL(url).pathname + new URL(url).search;
-				});
+					return new URL(url).pathname + new URL(url).search;
+				}));
 		}
-		if (onAuth || !path) {
-			return show("account", "Sign in with the passkey you just saved.");
+		if (isAuthPath(path) || !path) {
+			return show("account", "Sign in with the passkey you saved (it opens in a window).",
+				"Sign in", () => authPopup(frame, () => signInPath(frame)));
 		}
 		const svc = st.services.find((s) => s.name === APP) ?? st.services[0];
 		if (!svc) {

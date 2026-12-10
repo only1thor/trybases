@@ -41,9 +41,11 @@ For each of Chrome, Firefox and Safari:
 1. Open the shell; it should reach "Your server is running." in a few
    seconds and show the bases sign-in page in the frame, with the
    getting-started bar above it.
-2. Follow the bar: "Get my invite link", then register with a real passkey
+2. Follow the bar: "Create first account" opens a popup; register with a real passkey
    (platform authenticator, password manager and, if you have one, a
-   security key) and sign in.
+   security key) and sign in there. The popup closes and the frame is signed
+   in. Passkey pages always run in a popup: extensions such as Bitwarden
+   refuse WebAuthn inside frames.
 3. "Add marki" fills in the install form; press Install, then "Open marki".
    Also open `/s/marki/` in a second tab.
 4. Reload: still signed in, marki still there, the bar says you're done.

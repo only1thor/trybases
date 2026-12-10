@@ -135,6 +135,8 @@ async function relay(event, path, finish) {
 				if (DROP.has(k.toLowerCase())) continue;
 				try { headers.append(k, v); } catch { /* refused by the browser */ }
 			}
+			// Same COOP as the shell, so the shell keeps its handle on the sign-in popup.
+			headers.set("cross-origin-opener-policy", "same-origin");
 			headers.set("cross-origin-embedder-policy", COEP);
 			headers.set("cross-origin-resource-policy", "same-origin");
 			let stream = null;
