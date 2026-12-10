@@ -64,8 +64,9 @@ try {
 	check("unknown name lists bundled apps", /marki/.test(await tab.textContent("#install-region")));
 	await tab.fill("#source", "marki");
 	await tab.click("button:has-text(\"Preview\")");
-	await tab.waitForSelector("#subdomain", { timeout: 30000 });
+	await tab.waitForSelector("#subdomain", { state: "attached", timeout: 30000 });
 	check("preview of bundled marki", (await tab.inputValue("#subdomain")) === "marki");
+	check("demo hides the subdomain field, shows the address", !(await tab.$("label[for=subdomain]")) && /\/s\/marki/.test(await tab.textContent("#install-region")), (await tab.textContent(".preview-kv")).replace(/\s+/g, " ").trim());
 	const tInstall = Date.now();
 	await tab.click("button:has-text(\"Install\")");
 	await tab.waitForFunction(() => /Done\.|is running|failed|error/i.test(document.body.innerText) || location.pathname === "/services", null, { timeout: 180000 });

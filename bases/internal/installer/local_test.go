@@ -91,3 +91,26 @@ func TestInstallRun_LocalSourceMustBeBundled(t *testing.T) {
 		t.Fatalf("bundled source: status %d, run with %q; body: %s", rr.Code, called, rr.Body.String())
 	}
 }
+
+func TestInstallPreview_SubdomainFieldOnlyWithSubdomains(t *testing.T) {
+	t.Parallel()
+	h, _ := muxWithLocalBasefiles(t, install.Config{DataBase: t.TempDir(), Domain: "bases.test"})
+	body := post(t, h, "/install/preview", "source=marki").Body.String()
+	if !strings.Contains(body, `<label for="subdomain">Subdomain</label>`) {
+		t.Errorf("subdomains: expected the subdomain field; body: %s", body)
+	}
+
+	guest := install.Config{DataBase: t.TempDir(), Domain: "bases.test",
+		ServiceURL: func(name, _ string) string { return "http://localhost:8000/s/" + name }}
+	h, _ = muxWithLocalBasefiles(t, guest)
+	body = post(t, h, "/install/preview", "source=marki").Body.String()
+	if strings.Contains(body, `<label for="subdomain">`) {
+		t.Errorf("path routing: subdomain field should be hidden; body: %s", body)
+	}
+	if !strings.Contains(body, `<input type="hidden" id="subdomain" name="subdomain" value="marki">`) {
+		t.Errorf("path routing: expected the subdomain as a hidden value; body: %s", body)
+	}
+	if !strings.Contains(body, "localhost:8000/s/marki") {
+		t.Errorf("path routing: expected the service address; body: %s", body)
+	}
+}

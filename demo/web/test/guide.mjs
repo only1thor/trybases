@@ -73,7 +73,7 @@ try {
 	check("install page: hint says type marki and Preview", await waitHint(/Type marki.*Preview/), await hint());
 	await frame().fill("#source", "marki");
 	await frame().click("button:has-text(\"Preview\")");
-	await frame().waitForSelector("#subdomain", { timeout: 30000 });
+	await frame().waitForSelector("#subdomain", { state: "attached", timeout: 30000 });
 	check("preview: hint says press Install", await waitHint(/Press Install/), await hint());
 	await frame().click("button:has-text(\"Install\")");
 	const t = Date.now();

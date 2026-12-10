@@ -54,6 +54,21 @@ type previewData struct {
 	Domain          string
 	SourcePath      string
 	CSRFToken       string
+	// Address is where the service will be reachable when that is not a
+	// subdomain (install.Config.ServiceURL set, e.g. the browser demo's
+	// /s/<name>): the subdomain field is then hidden.
+	Address string
+}
+
+// newPreview is the preview view model for a parsed Basefile.
+func (inst *Installer) newPreview(name, image, version, source string) *previewData {
+	pd := &previewData{Name: name, Image: image, Version: version, SubdomainPrefix: name,
+		Domain: inst.deps.Config.Domain, SourcePath: source}
+	if inst.deps.InstallCfg.ServiceURL != nil {
+		u := inst.deps.InstallCfg.URLFor(name, name+"."+inst.deps.Config.Domain)
+		pd.Address = strings.TrimPrefix(strings.TrimPrefix(u, "https://"), "http://")
+	}
+	return pd
 }
 
 type errorData struct {
@@ -121,7 +136,7 @@ func (inst *Installer) handleInstallPreview(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	inst.serveInstallPreview(w, r, isHTMX, &previewData{Name: bf.Name, Image: bf.Image, Version: bf.Version, SubdomainPrefix: bf.Name, Domain: inst.deps.Config.Domain, SourcePath: source})
+	inst.serveInstallPreview(w, r, isHTMX, inst.newPreview(bf.Name, bf.Image, bf.Version, source))
 }
 
 func (inst *Installer) handleInstallRun(w http.ResponseWriter, r *http.Request) {
@@ -351,5 +366,5 @@ func (inst *Installer) handleInstallCleanup(w http.ResponseWriter, r *http.Reque
 		inst.serveInstallError(w, r, isHTMX, summary, detail)
 		return
 	}
-	inst.serveInstallPreview(w, r, isHTMX, &previewData{Name: bf.Name, Image: bf.Image, Version: bf.Version, SubdomainPrefix: bf.Name, Domain: inst.deps.Config.Domain, SourcePath: source})
+	inst.serveInstallPreview(w, r, isHTMX, inst.newPreview(bf.Name, bf.Image, bf.Version, source))
 }

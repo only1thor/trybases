@@ -9,12 +9,16 @@
     <dl class="preview-kv">
       {{ if .Version }}<dt>Version</dt><dd><code>{{ .Version }}</code></dd>{{ end }}
       <dt>Image</dt><dd><code>{{ .Image }}</code></dd>
+      {{ if .Address }}<dt>Address</dt><dd><code>{{ .Address }}</code></dd>{{ end }}
     </dl>
     <form action="/install/run" method="post"
           hx-post="/install/run" hx-target="#install-region" hx-swap="innerHTML">
       <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
       <input type="hidden" name="source" value="{{ .SourcePath }}">
       <input type="hidden" name="name" value="{{ .Name }}">
+      {{ if .Address }}
+      <input type="hidden" id="subdomain" name="subdomain" value="{{ .SubdomainPrefix }}">
+      {{ else }}
       <div class="form-group">
         <label for="subdomain">Subdomain</label>
         <div class="subdomain-field">
@@ -33,6 +37,7 @@
         </div>
         <span class="form-hint" id="subdomain-hint">This is where the service will be reachable</span>
       </div>
+      {{ end }}
       <div style="display:flex;gap:var(--sp-3)">
         <button type="submit" class="btn btn--primary" hx-disabled-elt="this">Install</button>
         <a href="/install" class="btn btn--ghost">Cancel</a>
