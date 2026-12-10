@@ -19,7 +19,7 @@ const APP = "marki";
 export function startGuide({ exec, frame }) {
 	const $ = (id) => document.getElementById(id);
 	const bar = $("guide"), hint = $("guide-hint"), action = $("guide-action");
-	let onAction = null, poll = 0, busy = false, again = false, fillApp = false;
+	let onAction = null, poll = 0, busy = false, again = false, fillApp = false, last = null, observer = null;
 	const state = (window.basesDemo.guide = { step: "", users: 0, services: [] });
 
 	if (localStorage.getItem(HIDDEN_KEY) === "1") return;
@@ -35,7 +35,28 @@ export function startGuide({ exec, frame }) {
 		try { await onAction(); refresh(); } catch (err) { hint.textContent = `That did not work: ${err.message ?? err}`; }
 		finally { action.disabled = false; }
 	});
-	frame.addEventListener("load", () => { if (fillApp) prefillInstall(); refresh(); });
+	frame.addEventListener("load", () => { if (fillApp) prefillInstall(); watchFrame(); refresh(); });
+
+	/** bases swaps parts of the install page in place (HTMX): follow along without a page load. */
+	function watchFrame() {
+		observer?.disconnect();
+		const body = frame.contentDocument?.body;
+		if (!body) return;
+		let t = 0;
+		observer = new MutationObserver(() => {
+			clearTimeout(t);
+			t = setTimeout(() => { if (last) render(last, framePath()); }, 150);
+		});
+		observer.observe(body, { childList: true, subtree: true });
+	}
+
+	/** What the install page in the frame shows: the form, the preview or the progress. */
+	function installStage() {
+		const doc = frame.contentDocument;
+		if (doc?.querySelector("[id^='install-progress-']")) return "progress";
+		if (doc?.getElementById("subdomain")) return "preview";
+		return "form";
+	}
 
 	function framePath() {
 		try { return frame.contentWindow.location.pathname; } catch { return ""; }
@@ -52,6 +73,12 @@ export function startGuide({ exec, frame }) {
 		preview?.click();
 	}
 
+	/** Escape text, then allow **bold** and `code`. */
+	function markup(text) {
+		const esc = text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+		return esc.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>");
+	}
+
 	function show(step, text, label, fn) {
 		state.step = step;
 		const at = STEPS.indexOf(step);
@@ -59,7 +86,7 @@ export function startGuide({ exec, frame }) {
 			const i = STEPS.indexOf(li.dataset.step);
 			li.className = i < at || step === "done" ? "done" : i === at ? "now" : "";
 		}
-		hint.textContent = text;
+		hint.innerHTML = markup(text);
 		action.hidden = !label;
 		action.textContent = label ?? "";
 		onAction = fn ?? null;
@@ -71,7 +98,7 @@ export function startGuide({ exec, frame }) {
 		try {
 			const r = await exec("bases --config /etc/bases.yaml __demo-status");
 			if (r.exitCode !== 0) return;
-			const st = JSON.parse(r.stdout);
+			const st = (last = JSON.parse(r.stdout));
 			state.users = st.users;
 			state.services = st.services;
 			render(st, framePath());
@@ -83,7 +110,6 @@ export function startGuide({ exec, frame }) {
 	}
 
 	function render(st, path) {
-		clearInterval(poll); poll = 0;
 		if (st.users === 0) {
 			return show("account", "Your server has no users yet. A window opens where you pick a username and save a passkey.",
 				"Create first account", () => authPopup(frame, async () => {
@@ -100,19 +126,26 @@ export function startGuide({ exec, frame }) {
 		const svc = st.services.find((s) => s.name === APP) ?? st.services[0];
 		if (!svc) {
 			if (path.startsWith("/install")) {
-				// The install runs in the frame (HTMX, no page load): watch for it.
-				poll = setInterval(refresh, 3000);
-				return show("app", `Check what ${APP} will run, then press Install. It takes a few seconds.`);
+				// The install finishes inside the frame without a page load: ask the server.
+				poll ||= setInterval(refresh, 3000);
+				const stage = installStage();
+				if (stage === "progress") return show("app", `Installing **${APP}**: bases builds its container and starts it. A few seconds…`);
+				if (stage === "preview") return show("app", `This is what **${APP}** will run and where it will live. Press **Install**.`);
+				return show("app", `Type \`${APP}\` in the box and press **Preview**. Apps here come from Basefiles bundled with the demo.`);
 			}
-			return show("app", `You're in. Now add an app: ${APP} is a small wiki bundled with this demo.`,
-				`Add ${APP}`, () => { fillApp = true; frame.src = "/install"; });
+			stopPoll();
+			return show("app", `You're in. Apps run as services on your server: click **Install service** in bases, then type \`${APP}\` to try a simple wiki.`,
+				"Do it for me", () => { fillApp = true; frame.src = "/install"; });
 		}
+		stopPoll();
 		if (!path.startsWith(`/s/${svc.name}/`)) {
-			return show("open", `${svc.name} is installed (${svc.status}). Open it here, or from the services list.`,
+			return show("open", `**${svc.name}** is installed (${svc.status}). Open it here, or from the services list.`,
 				`Open ${svc.name}`, () => { frame.src = `/s/${svc.name}/`; });
 		}
-		show("done", `That's ${svc.name}, served from the Linux running in this tab. Reload the page: your server and account are still here.`);
+		show("done", `That's **${svc.name}**, served from the Linux running in this tab. Reload the page: your server and account are still here.`);
 	}
+
+	function stopPoll() { clearInterval(poll); poll = 0; }
 
 	refresh();
 	return { refresh };

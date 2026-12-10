@@ -62,10 +62,19 @@ try {
 	check("guide moves to adding an app", await waitStep("app"), await shell.textContent("#guide-hint"));
 	check("frame is signed in", !/^\/(login|register)/.test(new URL(frame().url()).pathname), frame().url());
 
-	await shell.click("#guide-action");
+	const hint = () => shell.textContent("#guide-hint");
+	const waitHint = (re) => shell.waitForFunction((src) => new RegExp(src).test(document.getElementById("guide-hint").textContent), re.source, { timeout: 15000 }).then(() => true, () => false);
+	check("step 2 explains Install service and marki", /Install service/.test(await hint()) && /marki/.test(await hint()), await hint());
+	check("step 2 offers Do it for me", (await shell.textContent("#guide-action")) === "Do it for me");
+	if (process.env.SHOTS) await shell.screenshot({ path: `${process.env.SHOTS}/guide-step2.png` });
+	// Follow the written instructions, as a visitor would.
+	await frame().click("text=Install service");
 	await frame().waitForURL(/\/install$/, { timeout: 30000 });
+	check("install page: hint says type marki and Preview", await waitHint(/Type marki.*Preview/), await hint());
+	await frame().fill("#source", "marki");
+	await frame().click("button:has-text(\"Preview\")");
 	await frame().waitForSelector("#subdomain", { timeout: 30000 });
-	check("Add marki fills in marki and shows the preview", true);
+	check("preview: hint says press Install", await waitHint(/Press Install/), await hint());
 	await frame().click("button:has-text(\"Install\")");
 	const t = Date.now();
 	check("guide notices the install", await waitStep("open", 180000), `${((Date.now() - t) / 1000).toFixed(1)}s, ${await shell.textContent("#guide-hint")}`);
