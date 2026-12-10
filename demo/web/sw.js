@@ -32,7 +32,11 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (event) => {
 	const url = new URL(event.request.url);
 	if (url.origin !== location.origin || SHELL.test(url.pathname)) return;
-	event.respondWith(relay(event, url.pathname + url.search));
+	// Extend the worker's lifetime now, synchronously: Firefox rejects a
+	// waitUntil() made after the handler returned ("Failed to load ''").
+	let finish;
+	event.waitUntil(new Promise((r) => { finish = r; }));
+	event.respondWith(relay(event, url.pathname + url.search, finish).catch((err) => { finish(); throw err; }));
 });
 
 function text(status, msg) {
@@ -51,16 +55,13 @@ function asleep() {
 and that tab is closed. <a href="/shell/" target="_blank">Wake it up</a>, then reload this page.</p>`);
 }
 
-async function relay(event, path) {
+async function relay(event, path, finish) {
 	const req = event.request;
 	const body = req.method === "GET" || req.method === "HEAD" ? null : await req.arrayBuffer();
 	const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
 	const shells = all.filter((c) => new URL(c.url).pathname.startsWith("/shell/"));
-	if (!shells.length) return asleep();
+	if (!shells.length) { finish(); return asleep(); }
 
-	let finish;
-	const done = new Promise((r) => { finish = r; });
-	event.waitUntil(done);
 	return new Promise((resolve) => {
 		let owner = null, timer = 0, ctrl = null;
 		const ports = [];
