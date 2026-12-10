@@ -110,6 +110,7 @@ async function boot() {
 /** Relay one request from the Service Worker to the guest router. */
 async function onRelay(event) {
 	const d = event.data, port = event.ports[0];
+	if (d?.t === "sw-error") { console.warn(`[sw] relay failed: ${d.message}`); return; }
 	if (!port || d?.t !== "bases-fetch" || !vm) return; // not ours, or not booted: another shell may answer
 	port.postMessage({ t: "accept" });
 	let cancelled = false;

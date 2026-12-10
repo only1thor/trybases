@@ -36,8 +36,23 @@ self.addEventListener("fetch", (event) => {
 	// waitUntil() made after the handler returned ("Failed to load ''").
 	let finish;
 	event.waitUntil(new Promise((r) => { finish = r; }));
-	event.respondWith(relay(event, url.pathname + url.search, finish).catch((err) => { finish(); throw err; }));
+	const path = url.pathname + url.search;
+	event.respondWith(relay(event, path, finish).catch((err) => {
+		// Never reject respondWith (the browser then shows only "Failed to
+		// load"): answer 502 and tell the shell what failed.
+		finish();
+		report(`${event.request.method} ${path} (${event.request.mode}): ${err?.name ?? "Error"}: ${err?.message ?? err}`);
+		return text(502, `The relay failed: ${err?.message ?? err}`);
+	}));
 });
+
+/** Show a relay failure in the shell tabs' consoles. */
+async function report(msg) {
+	console.error("[sw]", msg);
+	for (const c of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) {
+		if (new URL(c.url).pathname.startsWith("/shell/")) c.postMessage({ t: "sw-error", message: msg });
+	}
+}
 
 function text(status, msg) {
 	return new Response(`${msg}\n`, {
