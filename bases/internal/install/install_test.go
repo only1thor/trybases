@@ -14,6 +14,7 @@ import (
 	"bases/internal/basefile"
 	"bases/internal/db"
 	"bases/internal/install"
+	"bases/internal/lifecycle"
 )
 
 const testIssuer = "https://auth.bases.fismen.no"
@@ -220,7 +221,7 @@ func TestInstall_HappyPath(t *testing.T) {
 
 	// Verify call sequence.
 	// Order: Create → SetEnv → AddDisk → Start → WaitForIP → install Exec → Caddy → start Exec
-	wantPrefix := []string{"Create", "SetEnv", "AddDisk(svc,svc-data,", "Start", "WaitForIP", "Exec(svc,sh -c echo hi", "Exec(svc,sh -c svc --port 8080"}
+	wantPrefix := []string{"Create", "SetEnv", "AddDisk(svc,svc-data,", "Start", "WaitForIP", "Exec(svc,sh -c echo hi", "Exec(svc,sh -c nohup sh -c 'svc --port 8080'"}
 	for _, p := range wantPrefix {
 		if !incus.called(p) {
 			t.Errorf("expected incus call with prefix %q; calls: %v", p, incus.calls)
@@ -1338,5 +1339,29 @@ func TestInstall_ServiceURLOverride(t *testing.T) {
 	}
 	if callback != want+"/auth/callback" {
 		t.Errorf("OIDC_CALLBACK_URL = %q; want %q", callback, want+"/auth/callback")
+	}
+}
+
+// TestInstall_StartTaskRunsInBackground verifies the start task is launched
+// like lifecycle.Start does (nohup + short health window), so a foreground
+// server in the Basefile does not block the install forever.
+func TestInstall_StartTaskRunsInBackground(t *testing.T) {
+	t.Parallel()
+	incus := &mockIncus{}
+	caddy := &mockCaddy{}
+	deps, cleanup := testDeps(t, incus, caddy)
+	defer cleanup()
+	bf := testBF(t, func(b *basefile.Basefile) { b.Setup.Data = nil })
+	if err := install.Run(context.Background(), "/src/svc", "svc.bases.fismen.no", testCfg(t.TempDir(), bf), deps, noop); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	last := ""
+	for _, c := range incus.calls {
+		if strings.HasPrefix(c, "Exec(") {
+			last = c
+		}
+	}
+	if !strings.Contains(last, "nohup sh -c") || !strings.Contains(last, lifecycle.StartLogPath) {
+		t.Fatalf("start task not launched in background: %q", last)
 	}
 }

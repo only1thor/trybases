@@ -39,6 +39,11 @@ func TestIntegrationLifecycle(t *testing.T) {
 		step("disk "+n, rt.AddDisk(ctx, n, n+"-data", dataDir, "/var/lib/bases/"+n+"/data"))
 		step("apps "+n, rt.AddDisk(ctx, n, "apps", os.Getenv("BASES_GUESTRT_APPS"), "/opt/apps"))
 		step("start "+n, rt.Start(ctx, n))
+		// Right after Start, Exec must already be inside the container root
+		// (the guest root has /usr/local/bin/bases; the image does not).
+		if _, _, c, err := rt.Exec(ctx, n, []string{"test", "!", "-e", "/usr/local/bin/bases"}); err != nil || c != 0 {
+			t.Fatalf("exec right after start of %s ran outside the container (code %d, %v)", n, c, err)
+		}
 	}
 	out, errOut, code, err := rt.Exec(ctx, "one", []string{"sh", "-c", `echo "$WHO $(hostname) $$"; cat /var/lib/bases/one/data/hello.txt; cat /etc/alpine-release`})
 	step("exec", err)

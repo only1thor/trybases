@@ -1,0 +1,23 @@
+name: marki
+description: Minimal markdown wiki server
+image: alpine:3.24
+port: 3000
+
+env:
+  DOCS_DIR: /var/lib/bases/marki/data
+  PORT: "3000"
+
+setup:
+  data:
+    - name: data
+      path: /var/lib/bases/marki/data
+
+tasks:
+  install: |
+    set -e
+    # Fetch the release binary from the demo's in-machine mirror.
+    wget -q -O /usr/local/bin/marki http://10.0.3.1:8081/apps/marki
+    chmod +x /usr/local/bin/marki
+    [ -e "$DOCS_DIR/index.md" ] || printf '# Welcome to your wiki\n\nThis page is served by marki, installed by bases, inside your browser tab.\n' > "$DOCS_DIR/index.md"
+  start: |
+    marki --docs "$DOCS_DIR" --port "$PORT"

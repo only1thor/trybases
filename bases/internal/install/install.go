@@ -14,6 +14,7 @@ import (
 	"bases/internal/authstore"
 	"bases/internal/basefile"
 	"bases/internal/datadir"
+	"bases/internal/lifecycle"
 )
 
 // ErrSubdomainInUse is returned when the requested subdomain is already taken.
@@ -386,11 +387,16 @@ func run(ctx context.Context, bf *basefile.Basefile, sourcePath string, cloned b
 		progress("Starting service...")
 		var startOut, startErr string
 		var startExit int
-		startOut, startErr, startExit, err = deps.Incus.Exec(ctx, bf.Name, []string{"sh", "-c", startScript})
+		// Launched in the background like lifecycle.Start: a start task that runs
+		// the server in the foreground must not block the install.
+		startExit, err = lifecycle.LaunchStartTask(ctx, deps.Incus, bf.Name, startScript)
 		if err != nil {
 			return rollback(fmt.Errorf("start task exec: %w", err))
 		}
 		if startExit != 0 {
+			if log, readErr := deps.Incus.ReadFile(bf.Name, lifecycle.StartLogPath); readErr == nil {
+				startOut = string(log)
+			}
 			return rollback(&TaskFailureError{Task: TaskStart, ExitCode: startExit, Stdout: startOut, Stderr: startErr})
 		}
 		status = "running"

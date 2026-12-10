@@ -56,6 +56,9 @@ var ErrRunning = errors.New("container is running")
 // ErrNoFreeIP is returned when the subnet is exhausted.
 var ErrNoFreeIP = errors.New("no free IP address in " + subnetBase + "0/24")
 
+// initCmdline is the container init's argv once it runs inside the container.
+const initCmdline = "/.bases/init __init"
+
 // errInitNotFound is returned when the container's init process cannot be found.
 var errInitNotFound = errors.New("container init process not found")
 
@@ -77,6 +80,8 @@ type Runner interface {
 	Alive(pid int) bool
 	// Signal sends sig to pid.
 	Signal(pid int, sig syscall.Signal) error
+	// Cmdline returns the process's argv joined with spaces ("" if gone).
+	Cmdline(pid int) string
 }
 
 // Runtime is the guest container runtime.
@@ -439,11 +444,13 @@ func (r *Runtime) Start(ctx context.Context, name string) (err error) {
 	if err != nil {
 		return fmt.Errorf("starting %q: init: %w", name, err)
 	}
-	// The container init is unshare's forked child; wait for it to appear.
+	// The container init is unshare's forked child. It first runs the setup
+	// script in the host root and only then execs chroot + init, so wait until
+	// it is the init: an Exec before that would run outside the container.
 	var pid int
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for {
-		if pid, err = r.Runner.ChildOf(parent); err == nil {
+		if pid, err = r.Runner.ChildOf(parent); err == nil && r.Runner.Cmdline(pid) == initCmdline {
 			break
 		}
 		if time.Now().After(deadline) || !r.Runner.Alive(parent) {

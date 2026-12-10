@@ -21,6 +21,7 @@ type fakeRunner struct {
 	alive    map[int]bool
 	children map[int]int
 	nextPID  int
+	cmdlines map[int][]string // successive Cmdline answers per pid (last one sticks)
 	signals  []string
 	// execResult is returned for Run calls whose first arg is "nsenter".
 	execOut, execErr string
@@ -29,7 +30,7 @@ type fakeRunner struct {
 }
 
 func newFakeRunner() *fakeRunner {
-	return &fakeRunner{alive: map[int]bool{}, children: map[int]int{}, nextPID: 100}
+	return &fakeRunner{alive: map[int]bool{}, children: map[int]int{}, cmdlines: map[int][]string{}, nextPID: 100}
 }
 
 var errFake = errors.New("fake failure")
@@ -91,6 +92,20 @@ func (f *fakeRunner) Signal(pid int, sig syscall.Signal) error {
 		}
 	}
 	return nil
+}
+
+func (f *fakeRunner) Cmdline(pid int) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	q, ok := f.cmdlines[pid]
+	if !ok {
+		return initCmdline
+	}
+	c := q[0]
+	if len(q) > 1 {
+		f.cmdlines[pid] = q[1:]
+	}
+	return c
 }
 
 func (f *fakeRunner) joined() string {
@@ -347,5 +362,25 @@ func TestSetIDMapIsNoop(t *testing.T) {
 	_ = rt.Create(ctx, "w", "alpine")
 	if err := rt.SetIDMap(ctx, "w", 1000, 1000); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestStartWaitsForInit guards the race where Start returned while the
+// container's first process was still the setup shell in the host root.
+func TestStartWaitsForInit(t *testing.T) {
+	t.Parallel()
+	rt, f := newTestRuntime(t)
+	ctx := context.Background()
+	_ = rt.Create(ctx, "w", "alpine")
+	// Spawn will hand out parent 100, child 101.
+	f.cmdlines[101] = []string{"sh -c set -e", "chroot /x /.bases/init __init", initCmdline}
+	if err := rt.Start(ctx, "w"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	f.mu.Lock()
+	left := f.cmdlines[101]
+	f.mu.Unlock()
+	if len(left) != 1 || left[0] != initCmdline {
+		t.Fatalf("Start returned before init was running; remaining answers %v", left)
 	}
 }

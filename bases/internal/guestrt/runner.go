@@ -107,3 +107,12 @@ func (ExecRunner) Signal(pid int, sig syscall.Signal) error {
 	}
 	return nil
 }
+
+// Cmdline returns pid's argv joined with spaces.
+func (ExecRunner) Cmdline(pid int) string {
+	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "cmdline"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(strings.ReplaceAll(string(b), "\x00", " "))
+}

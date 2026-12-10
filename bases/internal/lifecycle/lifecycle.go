@@ -27,8 +27,8 @@ var ErrAlreadyStopped = errors.New("service already stopped")
 // ErrStartTaskFailed is returned when the start task exits non-zero shortly after launch.
 var ErrStartTaskFailed = errors.New("start task failed")
 
-// startLogPath is the file inside the container that captures start task output.
-const startLogPath = "/var/log/bases-start.log"
+// StartLogPath is the file inside the container that captures start task output.
+const StartLogPath = "/var/log/bases-start.log"
 
 // IncusClient is the subset of incus.Client used by the lifecycle flow.
 type IncusClient interface {
@@ -125,15 +125,15 @@ func Start(ctx context.Context, name string, deps Deps, progress func(string)) e
 
 	startScript := taskScript(bf, "start")
 	if startScript != "" {
-		progress(fmt.Sprintf("Launching start task (output: %s)...", startLogPath))
-		exitCode, execErr := launchStartTask(ctx, deps.Incus, name, startScript)
+		progress(fmt.Sprintf("Launching start task (output: %s)...", StartLogPath))
+		exitCode, execErr := LaunchStartTask(ctx, deps.Incus, name, startScript)
 		if execErr != nil {
 			return rollback(fmt.Errorf("start task exec for %q: %w", name, execErr))
 		}
 		if exitCode != 0 {
 			return rollback(fmt.Errorf(
 				"start task for %q exited %d shortly after launch (see %s inside the container): %w",
-				name, exitCode, startLogPath, ErrStartTaskFailed))
+				name, exitCode, StartLogPath, ErrStartTaskFailed))
 		}
 	}
 
@@ -146,13 +146,18 @@ func Start(ctx context.Context, name string, deps Deps, progress func(string)) e
 	return nil
 }
 
-// launchStartTask launches the start task in the background inside the
+// Execer is the part of the container client LaunchStartTask needs.
+type Execer interface {
+	Exec(ctx context.Context, name string, command []string) (stdout, stderr string, exitCode int, err error)
+}
+
+// LaunchStartTask launches the start task in the background inside the
 // container and briefly watches it: if the task exits within the ~2s grace
 // period, its exit code is returned; if it is still running afterwards it is
-// assumed healthy and 0 is returned. Output is captured in startLogPath.
+// assumed healthy and 0 is returned. Output is captured in StartLogPath.
 // This keeps long-running start commands non-blocking while still surfacing
 // scripts that die immediately (bad config, missing binary, ...).
-func launchStartTask(ctx context.Context, client IncusClient, name, script string) (int, error) {
+func LaunchStartTask(ctx context.Context, client Execer, name, script string) (int, error) {
 	wrapped := fmt.Sprintf(`nohup sh -c %s > %s 2>&1 &
 pid=$!
 i=0
@@ -164,7 +169,7 @@ while [ "$i" -lt 2 ]; do
 	fi
 	i=$((i+1))
 done
-exit 0`, shellQuote(script), startLogPath)
+exit 0`, shellQuote(script), StartLogPath)
 	_, _, exitCode, err := client.Exec(ctx, name, []string{"sh", "-c", wrapped})
 	return exitCode, err
 }
