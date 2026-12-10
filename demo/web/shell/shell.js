@@ -4,6 +4,7 @@
 import "/shell/compat.js";
 import { createKernel } from "/sdk/web.mjs";
 import { CookieJar } from "/shell/cookies.js";
+import { startGuide } from "/shell/guide.js";
 import { installSplitFetch } from "/shell/splitdisk.js";
 
 // The payload disk is published as chunk files; the SDK reads it as one image.
@@ -73,6 +74,7 @@ function follow() {
 async function resetIfAsked() {
 	if (localStorage.getItem(RESET_KEY) !== "1") return;
 	localStorage.removeItem(RESET_KEY);
+	localStorage.removeItem("bases-demo-guide-hidden");
 	jar.cookies = [];
 	jar.save();
 	const names = new Set([`kwdisk:${DISK_NAME}-v1`]);
@@ -117,6 +119,7 @@ async function boot() {
 	$("open").hidden = false;
 	document.body.classList.add("ready");
 	$("app").src = "/";
+	startGuide({ exec: demo.exec, frame: $("app") });
 }
 
 /** Relay one request from the Service Worker to the guest router. */

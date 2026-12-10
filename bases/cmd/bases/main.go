@@ -69,6 +69,12 @@ func run(args []string) {
 			Usage:  "Generate an invite link for user registration",
 			Action: Invite,
 		},
+		{
+			Name:   "__demo-status",
+			Usage:  "Print users and services as JSON (browser demo)",
+			Hidden: true,
+			Action: DemoStatus,
+		},
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	if err := bases.Run(ctx, args); err != nil {

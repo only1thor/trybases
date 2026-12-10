@@ -28,6 +28,7 @@ node --test demo/web/test/*.test.mjs   # cookie jar, split payload
 export SITE=.cache/site          # test the built site (else the tree, see server.mjs)
 node demo/web/test/e2e.mjs       # boot, bases UI, install marki, iframe + second tab, asleep page
 node demo/web/test/passkey.mjs   # invite, passkey registration, sign-in, install from the UI
+node demo/web/test/guide.mjs     # the getting-started bar, start to finish
 node demo/web/test/persist.mjs   # reload keeps state, follower tab, reset
 NO_COI=1 node demo/web/test/e2e.mjs   # host without COOP/COEP headers
 spikes/run-guest.sh spikes/guest/spike1-e2e.sh   # same flow in Node, no browser
@@ -38,15 +39,14 @@ spikes/run-guest.sh spikes/guest/spike1-e2e.sh   # same flow in Node, no browser
 For each of Chrome, Firefox and Safari:
 
 1. Open the shell; it should reach "Your server is running." in a few
-   seconds and show the bases sign-in page in the frame.
-2. Create an invite: there is no UI for the first one yet. In the shell
-   tab's devtools console run
-   `(await basesDemo.exec("bases --config /etc/bases.yaml invite")).stdout`
-   and open the printed link.
-3. Register with a real passkey (platform authenticator and, if you have
-   one, a security key); you should land signed in on the dashboard.
-4. Install marki: `await basesDemo.exec("echo | bases --config /etc/bases.yaml install /srv/basefiles/marki")`,
-   then open `/s/marki/` in the frame and in a second tab.
+   seconds and show the bases sign-in page in the frame, with the
+   getting-started bar above it.
+2. Follow the bar: "Get my invite link", then register with a real passkey
+   (platform authenticator, password manager and, if you have one, a
+   security key) and sign in.
+3. "Add marki" fills in the install form; press Install, then "Open marki".
+   Also open `/s/marki/` in a second tab.
+4. Reload: still signed in, marki still there, the bar says you're done.
 5. Close the shell tab and reload the second tab: "Your server is asleep".
 
 Note what breaks and in which browser.
@@ -60,8 +60,9 @@ Note what breaks and in which browser.
 - The server (or host) must stay reachable: disks are read lazily over HTTP.
 - Services that do OIDC discovery against the public URL (the SSO second
   act) do not work yet: needs the guest-side hosts/TLS trick.
-- No onboarding UI yet. Bundled apps install from the bases UI by name
-  (`marki`); the first invite still comes from the console.
+- The getting-started bar covers the first account and one bundled app.
+  Bundled apps install from the bases UI by name (`marki`); there is no
+  network for anything else.
 - The payload (about 100 MiB) is published as 32 MiB chunk files plus
   `img/payload.json` (GitHub Pages caps files at 100 MB); the shell
   reassembles the byte ranges the VM asks for, and first boot fetches only

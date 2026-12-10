@@ -6,12 +6,12 @@ source is. Open questions are marked **TODO**.
 | Part | Where | Terms | Source |
 |---|---|---|---|
 | Demo code (shell, Service Worker, router and runtime glue, scripts) | `demo/`, `spikes/`, new files under `bases/internal/{guestrt,pathrouter}`, `bases/internal/installer/local.go` | Files carry `SPDX-License-Identifier: MIT`. **TODO:** add a LICENSE file to confirm. | this repository |
-| bases, modified | `bases/` (from code.bas.es/bases/bases @ b3ca6bb); built into the payload disk as `bin/bases` | **TODO: upstream has no license file.** Redistributing it (source here, binary on the site) needs the bases authors' permission. | https://code.bas.es/bases/bases, plus this repository's changes |
+| bases, modified | `bases/` (from code.bas.es/bases/bases @ b3ca6bb); built into the payload disk as `bin/bases` | No license file upstream. The bases authors are fine with this repository and the GitHub Pages demo (asked 2026-12-10; a hobby project, they do not deal in licenses). | https://code.bas.es/bases/bases, plus this repository's changes |
 | unkernel SDK, kernel and page code | site: `sdk/` (from the `unkernel.tgz` release asset) | SDK MIT; kernel bundle GPL-2.0 (Linux, BusyBox and more): `sdk/THIRD-PARTY.md`, `sdk/LICENSE`, `sdk/LICENSE-MIT` ship with it | https://github.com/pithings/unkernel (tag v0.3.0-261208-e33fa0c) |
 | Alpine Linux 3.24.4 base image | site: `img/alpine.erofs` (unkernel release asset) | per package, see unkernel's THIRD-PARTY.md | https://gitlab.alpinelinux.org/alpine/aports (v3.24) |
 | Alpine minirootfs 3.24.4 (aarch64) | payload: `rootfs/` (container image) | per package (busybox GPL-2.0, musl MIT, ...) | as above |
 | Alpine packages (aarch64) | payload: `apk/` | below, as declared in Alpine's APKINDEX | as above |
-| marki v0.0.3 | payload: `apps/marki` (built from its Go module) | **TODO: upstream has no license file** (the bases authors' project; ask with bases) | https://code.bas.es/arne/marki |
+| marki v0.0.3 | payload: `apps/marki` (built from its Go module) | No license file upstream; covered by the same OK from the bases authors. | https://code.bas.es/arne/marki |
 | playwright-core 1.65.2 | tests only (`demo/web`), not published | Apache-2.0 | https://github.com/microsoft/playwright |
 
 The GPL-2.0 binaries are unmodified Alpine and unkernel builds; their
