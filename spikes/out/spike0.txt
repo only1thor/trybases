@@ -1,0 +1,25 @@
+for i in $(seq 100); do [ -f /mnt/r/env.sh ] && [ -d /mnt/out ] && break; sleep 0.1; done; sh /mnt/r/spikes/guest/spike0.sh; echo EXIT=$?; poweroff -f
+eep 0.1; done; sh /mnt/r/spikes/guest/spike0.sh; echo EXIT=$?; poweroff -f
+apk: 3s
+PASS: iproute2 present
+PASS: netns add
+PASS: bridge
+PASS: veth s1
+PASS: veth s2
+FAIL: nft masquerade
+    Error: Could not process rule: No such file or directory
+    add rule ip nat post ip saddr 10.0.3.0/24 oifname != br0 masquerade
+                                                             ^^^^^^^^^^
+PASS: iptables masquerade
+PASS: ip_forward
+PASS: overlay mount
+PASS: chroot overlay
+PASS: s1 reachable :3000
+PASS: s2 reachable :3000
+PASS: s1 -> s2 via bridge
+PASS: bwrap in netns+overlay
+PASS: unshare -U user ns
+PASS: cgroup v2
+PASS: crun
+total: 5s
+EXIT=0
