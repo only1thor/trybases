@@ -74,6 +74,11 @@ func Serve(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
+	if cfg.IsGuestRuntime() {
+		// The public URL is the browser's origin, not reachable from inside
+		// the guest: talk to the embedded provider directly.
+		cfg.OIDC.BackchannelURL = "http://" + loopbackAddr(cfg.Listen)
+	}
 	incusClient, caddyClient := be.containers, be.routes
 	sourcesDir := cfg.SourcesDir
 	if sourcesDir == "" {

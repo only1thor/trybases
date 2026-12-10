@@ -81,7 +81,7 @@ func (h *handlers) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	info, err := auth.FetchUserinfo(r.Context(), h.deps.Config.OIDC.Issuer, token)
+	info, err := auth.FetchUserinfo(r.Context(), h.deps.Config.OIDC.Backchannel(), token)
 	if err != nil {
 		log.Printf("auth: userinfo fetch failed: %v", err)
 		http.Redirect(w, r, "/auth/login", http.StatusFound)

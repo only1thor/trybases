@@ -27,7 +27,7 @@ func Invite(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return fmt.Errorf("generating invite token: %w", err)
 	}
-	fmt.Printf("https://%s/register?token=%s\n", cfg.Domain, inv.Token)
+	fmt.Printf("%s/register?token=%s\n", cfg.BaseURL(), inv.Token)
 
 	return nil
 }

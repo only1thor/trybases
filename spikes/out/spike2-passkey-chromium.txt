@@ -1,0 +1,7 @@
+PASS: invite link uses the demo origin — http://localhost:40791/register?token=G_SgsX-yeDthCsCbygXM0eR7sVu5cF1IuIX7i8pYyJ4
+PASS: register page renders — localhost — create account · bases
+PASS: passkey created (RP ID = localhost) — rpId localhost
+PASS: signed in: dashboard loads, not the login page — / "bases"
+PASS: session cookie kept by the relay jar — bases-webauthn-session, bases_session
+PASS: cookies not visible to page JS — document.cookie=""
+6/6 passed

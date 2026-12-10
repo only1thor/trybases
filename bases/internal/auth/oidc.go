@@ -23,6 +23,17 @@ type OIDCConfig struct {
 	ClientID     string
 	ClientSecret string
 	RedirectURI  string
+	// BackchannelURL, if set, replaces Issuer for server-to-server calls (token,
+	// userinfo): the guest runtime's public URL is not reachable from bases.
+	BackchannelURL string `yaml:"-"`
+}
+
+// Backchannel returns the base URL for server-to-server calls to the provider.
+func (c OIDCConfig) Backchannel() string {
+	if c.BackchannelURL != "" {
+		return c.BackchannelURL
+	}
+	return c.Issuer
 }
 
 // UserInfo holds the fields bases cares about from the OIDC userinfo endpoint.
@@ -54,7 +65,7 @@ func ExchangeCode(ctx context.Context, cfg OIDCConfig, code string) (string, err
 	form.Set("client_secret", cfg.ClientSecret)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		cfg.Issuer+"/token",
+		cfg.Backchannel()+"/token",
 		strings.NewReader(form.Encode()),
 	)
 	if err != nil {

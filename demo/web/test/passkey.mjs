@@ -1,0 +1,63 @@
+// Passkey registration + sign-in through the relay, in headless Chromium with
+// a CDP virtual authenticator (Chromium only; real browsers are a manual check).
+//   node demo/web/test/passkey.mjs
+import { chromium } from "../../../.tools/pw/node_modules/playwright-core/index.mjs";
+import { startServer } from "../server.mjs";
+
+const CHROME = new URL("../../../.tools/bin/chrome-headless", import.meta.url).pathname;
+const results = [];
+const check = (name, ok, detail = "") => { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}: ${name}${detail ? ` — ${detail}` : ""}`); };
+
+const server = await startServer(0);
+const origin = `http://localhost:${server.address().port}`;
+const browser = await chromium.launch({ executablePath: CHROME, args: ["--no-sandbox"] });
+try {
+	const ctx = await browser.newContext();
+	const shell = await ctx.newPage();
+	await shell.goto(`${origin}/shell/`);
+	await shell.waitForFunction(() => ["ready", "failed"].includes(window.basesDemo?.state), null, { timeout: 300000 });
+	if (await shell.evaluate(() => basesDemo.state) !== "ready") throw new Error(await shell.textContent("#log"));
+
+	const tab = await ctx.newPage();
+	tab.on("console", (m) => console.log(`  [tab console] ${m.type()}: ${m.text()}`));
+	const cdp = await ctx.newCDPSession(tab);
+	await cdp.send("WebAuthn.enable");
+	const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: {
+		protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true,
+		isUserVerified: true, automaticPresenceSimulation: true } });
+
+	const inv = await shell.evaluate(() => basesDemo.exec("bases --config /etc/bases.yaml invite"));
+	const inviteURL = inv.stdout.trim();
+	check("invite link uses the demo origin", inviteURL.startsWith(`${origin}/register?token=`), inviteURL);
+
+	await tab.goto(inviteURL);
+	check("register page renders", /passkey/i.test(await tab.content()), await tab.title());
+	if (await tab.$("#username")) { await tab.fill("#username", "demo"); await tab.fill("#email", "demo@example.com"); }
+	await tab.click("#passkeyBtn");
+	await tab.waitForURL((u) => !u.pathname.startsWith("/register"), { timeout: 60000 });
+	const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId });
+	check("passkey created (RP ID = localhost)", credentials.length === 1 && credentials[0].rpId === "localhost", `rpId ${credentials[0]?.rpId}`);
+	console.log(`  after register: ${tab.url()}`);
+
+	tab.on("response", (r) => { if (!r.url().includes("/static/")) console.log(`  [resp] ${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}${new URL(r.url()).search.slice(0, 30)} -> ${r.headers()["location"] ?? ""}`); });
+	// Sign in if we landed on the login page.
+	if (new URL(tab.url()).pathname === "/login") {
+		await tab.click("#passkeyBtn");
+		await tab.waitForURL((u) => u.pathname !== "/login", { timeout:  15000 }).catch(async () => console.log("  jar:", await shell.evaluate(() => localStorage.getItem("bases-demo-cookies"))));
+	}
+	console.log(`  after login: ${tab.url()}`);
+	const resp = await tab.goto(`${origin}/`);
+	const path = new URL(tab.url()).pathname;
+	check("signed in: dashboard loads, not the login page", resp.status() === 200 && path !== "/login" && !path.startsWith("/auth"), `${path} "${await tab.title()}"`);
+
+	const jar = JSON.parse(await shell.evaluate(() => localStorage.getItem("bases-demo-cookies")) ?? "[]");
+	check("session cookie kept by the relay jar", jar.length > 0, jar.map((c) => c.name).join(", "));
+	const visible = await tab.evaluate(() => document.cookie);
+	check("cookies not visible to page JS", visible === "", `document.cookie=${JSON.stringify(visible)}`);
+} finally {
+	await browser.close();
+	server.close();
+}
+const failed = results.filter((r) => !r.ok).length;
+console.log(`${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);

@@ -155,3 +155,38 @@ func TestFetchUserinfo_ReturnsErrOnServerError(t *testing.T) {
 		t.Errorf("expected ErrUserinfoFetch in chain, got %v", err)
 	}
 }
+
+// BackchannelURL, when set, is used for the server-to-server token and
+// userinfo calls instead of the public issuer URL (the guest runtime, where
+// the public URL is the browser's origin and not reachable from bases).
+func TestBackchannelURL(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/token":
+			_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "tok"})
+		case "/userinfo":
+			_ = json.NewEncoder(w).Encode(map[string]string{"sub": "u1", "preferred_username": "demo"})
+		}
+	}))
+	defer srv.Close()
+	cfg := auth.OIDCConfig{
+		Issuer:         "https://unreachable.invalid",
+		BackchannelURL: srv.URL,
+		ClientID:       "c",
+		ClientSecret:   "s",
+		RedirectURI:    "https://unreachable.invalid/auth/callback",
+	}
+	tok, err := auth.ExchangeCode(context.Background(), cfg, "code")
+	if err != nil || tok != "tok" {
+		t.Fatalf("ExchangeCode = %q, %v", tok, err)
+	}
+	info, err := auth.FetchUserinfo(context.Background(), cfg.Backchannel(), tok)
+	if err != nil || info.Username != "demo" {
+		t.Fatalf("FetchUserinfo = %+v, %v", info, err)
+	}
+	if (auth.OIDCConfig{Issuer: "https://x"}).Backchannel() != "https://x" {
+		t.Fatal("Backchannel() should default to Issuer")
+	}
+}

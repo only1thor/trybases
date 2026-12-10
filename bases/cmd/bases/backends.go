@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 
@@ -71,4 +72,17 @@ func routerListen(cfg *config.Config) string {
 		return cfg.RouterListen
 	}
 	return defaultRouterListen
+}
+
+// loopbackAddr turns a listen address (":8090", "0.0.0.0:8090",
+// "127.0.0.1:8090") into one this process can dial.
+func loopbackAddr(listen string) string {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return listen
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	return net.JoinHostPort(host, port)
 }
