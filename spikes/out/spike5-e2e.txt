@@ -1,0 +1,10 @@
+PASS: boot to ready — 4.8s {"sw":27,"kernel":183,"bases":4675} 
+PASS: cross-origin isolated
+PASS: bases UI in iframe via relay — http://localhost:33967/login?id=IkOOY-mUIu605FBRAjofhUuCfu9v7oWDvPMgtyPzbTE "localhost — sign in · bases"
+PASS: install marki (CLI in guest) — Done. marki is running at marki.localhost
+PASS: marki in iframe — Welcome to your wiki — Marki
+PASS: marki in second tab — status 200
+PASS: asset through relay from second tab — status 200
+PASS: cookie bridge stored bases cookies — [{"name":"bases_oauth_state","value":"b39c885a285cee48930dee6680c64268","path":"/","expires":1796886246223}]
+PASS: asleep page when shell is closed — status 503
+9/9 passed

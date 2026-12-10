@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bases — your own server, in this tab</title>
+<style>
+	:root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; }
+	body { margin: 0; display: grid; grid-template-rows: auto 1fr; height: 100vh; }
+	header { display: flex; gap: 1em; align-items: center; padding: .6em 1em; border-bottom: 1px solid #8884; }
+	header b { font-size: 1.1em; }
+	#status { opacity: .8; }
+	#log { margin: 0; padding: 1em; overflow: auto; font: 12px/1.4 ui-monospace, monospace; }
+	iframe { border: 0; width: 100%; height: 100%; display: none; }
+	body.ready #log { display: none; }
+	body.ready iframe { display: block; }
+	.badge { margin-left: auto; font-size: .8em; padding: .1em .6em; border: 1px solid #8886; border-radius: 1em; }
+</style>
+</head>
+<body>
+<header>
+	<b>bases</b>
+	<span id="status">Starting your server…</span>
+	<a id="open" href="/" target="_blank" hidden>open in new tab</a>
+	<span class="badge">Demo · runs in your tab</span>
+</header>
+<pre id="log"></pre>
+<iframe id="app" title="bases"></iframe>
+<script type="module" src="/shell/shell.js"></script>
+</body>
+</html>
