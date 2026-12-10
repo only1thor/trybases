@@ -1,0 +1,40 @@
+{{ define "install-progress" }}
+<div class="install-progress" id="install-progress-{{ .ID }}">
+  <div class="install-progress-header">
+    <span class="install-progress-title">Installing {{ .Name }}</span>
+    {{if not .Done}}
+    <div style="display: flex; align-items: center; gap: var(--sp-3);">
+      <span class="install-spinner" aria-hidden="true"></span>
+      <form method="POST" action="/install/{{ .ID }}/cancel">
+        <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
+        <button class="btn btn--danger btn--sm" type="submit"
+          hx-delete="/install/{{ .ID }}"
+          hx-target="body"
+          hx-push-url="/services">Cancel install</button>
+      </form>
+    </div>
+    {{end}}
+  </div>
+  <div class="install-log" role="log" aria-live="polite"
+       id="install-log-{{ .ID }}"
+       {{if not .Done}}hx-get="/install/progress/{{ .ID }}"
+       hx-trigger="every 1s"
+       hx-select="#install-log-{{ .ID }}"
+       hx-swap="outerHTML"{{end}}>
+    {{ range .Lines }}
+    <div class="log-line {{ .Class }}">
+      <span class="log-prefix" aria-hidden="true">{{ .Prefix }}</span>{{ .Text }}
+      {{ if .Error }}
+      <details class="log-error-details">
+        <summary>{{ .Error }}</summary>
+        {{ if .ErrorDetail }}<pre class="log-error-output">{{ .ErrorDetail }}</pre>{{ end }}
+      </details>
+      {{ end }}
+    </div>
+    {{ end }}
+  </div>
+  {{ if and .Done .HasError }}
+  <a href="/install" class="btn btn--ghost btn--sm" style="margin-top:var(--sp-4)">Start over</a>
+  {{ end }}
+</div>
+{{ end }}

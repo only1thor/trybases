@@ -1,0 +1,35 @@
+{{ define "passkey-item" }}
+<div class="passkey-item" data-credid="{{ .IDStr }}">
+  <div class="passkey-item-row">
+    {{ template "passkey-icon" }}
+    <div class="passkey-info">
+      <p class="passkey-name">
+        <span class="passkey-name-text">{{ .Name }}</span>
+        {{ if .IsCurrent }}<span class="passkey-current">current</span>{{ end }}
+      </p>
+      <p class="passkey-meta">Added {{ .CreatedAt.Format "2 Jan 2006" }}</p>
+      <p class="passkey-confirm-meta">Are you sure you want to remove this?</p>
+    </div>
+    <div class="passkey-actions passkey-normal-actions">
+      <a class="passkey-action-btn" href="/settings/passkeys/{{ .IDStr }}/edit"
+         hx-get="/settings/passkeys/{{ .IDStr }}/edit"
+         hx-target="closest .passkey-item"
+         hx-swap="outerHTML">Rename</a>
+      <form action="/settings/passkeys/{{ .IDStr }}/delete" method="POST" style="display:contents">
+        <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
+        <button class="passkey-action-btn passkey-action-btn--danger js-remove-trigger" type="submit">Remove</button>
+      </form>
+    </div>
+    <div class="passkey-confirm-actions">
+      <form action="/settings/passkeys/{{ .IDStr }}/delete" method="POST" style="display:contents">
+        <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
+        <button class="passkey-action-btn passkey-action-btn--danger" type="submit"
+                hx-post="/settings/passkeys/{{ .IDStr }}/delete"
+                hx-target="closest .passkey-item"
+                hx-swap="outerHTML swap:200ms">Remove</button>
+      </form>
+      <button class="passkey-action-btn js-remove-cancel" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+{{ end }}

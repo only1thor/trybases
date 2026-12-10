@@ -1,0 +1,13 @@
+{{ define "install-stale" }}
+<div class="notice notice--warning">
+  <p>Stale installation data found for <strong>{{ .Name }}</strong>.</p>
+  <p>The source directory exists but this service is not installed.</p>
+  <form action="/install/cleanup" method="post"
+        hx-post="/install/cleanup" hx-target="#install-region" hx-swap="innerHTML">
+    <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
+    <input type="hidden" name="source" value="{{ .Source }}">
+    <input type="hidden" name="name" value="{{ .Name }}">
+    <button type="submit" class="btn btn--secondary btn--sm" hx-disabled-elt="this">Clean up and retry</button>
+  </form>
+</div>
+{{ end }}

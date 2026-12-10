@@ -1,0 +1,7 @@
+{{ define "install-error" }}
+<div class="notice notice--error">
+  {{ .Error }}
+  {{ if .Detail }}<pre class="log-error-output">{{ .Detail }}</pre>{{ end }}
+</div>
+<a href="/install" class="btn btn--ghost btn--sm">Start over</a>
+{{ end }}

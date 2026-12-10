@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" data-theme-pref="{{ .ThemePref }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  {{ if .CSRFToken }}<meta name="csrf-token" content="{{ .CSRFToken }}">{{ end }}
+  <title>bases</title>
+  <script>{{ .NoFlashScript }}</script>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/theme.js" defer></script>
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body hx-headers='{"X-CSRF-Token":"{{ .CSRFToken }}"}'>
+  <header class="site-header">
+    <div class="container">
+      <a href="/" class="brand">bases</a>
+      <nav class="site-nav">
+        {{ if .IsAdmin }}
+        <a href="/services">Services</a>
+        <a href="/users">Users</a>
+        {{ end }}
+        <a href="/settings">You</a>
+      </nav>
+    </div>
+  </header>
+  <main class="site-main">
+    <div class="container">
+      {{ template "content" . }}
+    </div>
+  </main>
+  <script>
+    document.querySelectorAll('tr[data-href]').forEach(function(row){
+      row.addEventListener('click',function(){ window.location.href=row.dataset.href; });
+    });
+  </script>
+</body>
+</html>

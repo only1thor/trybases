@@ -1,0 +1,11 @@
+{{ define "status-badge" }}
+{{- if eq .Status "running" }}
+<span class="badge badge--running"><span class="badge-dot" aria-hidden="true"></span>Running</span>
+{{- else if eq .Status "starting" }}
+<span class="badge badge--starting"><span class="badge-dot" aria-hidden="true"></span>Starting</span>
+{{- else if eq .Status "error" }}
+<span class="badge badge--error"><span class="badge-dot" aria-hidden="true"></span>Error</span>
+{{- else }}
+<span class="badge badge--stopped"><span class="badge-dot" aria-hidden="true"></span>Stopped</span>
+{{- end }}
+{{ end }}

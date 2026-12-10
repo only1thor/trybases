@@ -1,0 +1,69 @@
+{{ define "content" }}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Your services</h1>
+    <p class="page-subtitle">{{ .Total }} installed &middot; {{ .Running }} running</p>
+  </div>
+  {{ if .IsAdmin }}
+  <a href="/install" class="btn btn--primary">Install service</a>
+  {{ end }}
+</div>
+
+{{ if .Services }}
+<div class="services-grid">
+  {{ range .Services }}
+  {{ if or (eq .Status "running") (eq .Status "starting") }}
+  <a href="https://{{ .Subdomain }}" class="service-card service-card--{{ .Status }}" target="_blank" rel="noopener">
+    <div class="service-card-header">
+      <span class="badge badge--{{ .Status }}">
+        <span class="badge-dot" aria-hidden="true"></span>
+        {{ if eq .Status "running" }}Running{{ else }}Starting{{ end }}
+      </span>
+    </div>
+    <div class="service-card-body">
+      <h2 class="service-name">{{ .Name }}</h2>
+      <span class="service-url">{{ .Subdomain }}</span>
+    </div>
+    <div class="service-card-footer">
+      <span class="service-image">{{ .Image }}</span>
+      <span class="service-action">{{ if eq .Status "running" }}Visit &#x2192;{{ else }}Starting&#x2026;{{ end }}</span>
+    </div>
+  </a>
+  {{ else if .IsAdmin }}
+  <a href="/services/{{ .Name }}" class="service-card service-card--{{ .Status }}">
+    <div class="service-card-header">
+      <span class="badge badge--{{ .Status }}">
+        <span class="badge-dot" aria-hidden="true"></span>
+        {{ if eq .Status "stopped" }}Stopped{{ else }}Error{{ end }}
+      </span>
+    </div>
+    <div class="service-card-body">
+      <h2 class="service-name">{{ .Name }}</h2>
+      <span class="service-url">{{ .Subdomain }}</span>
+    </div>
+    <div class="service-card-footer">
+      <span class="service-image">{{ .Image }}</span>
+      <span class="service-action">{{ if eq .Status "stopped" }}Manage &#x2192;{{ else }}View logs &#x2192;{{ end }}</span>
+    </div>
+  </a>
+  {{ else }}
+  <div class="service-card service-card--{{ .Status }}">
+    <div class="service-card-header">
+      <span class="badge badge--{{ .Status }}">
+        <span class="badge-dot" aria-hidden="true"></span>
+        {{ if eq .Status "stopped" }}Stopped{{ else }}Error{{ end }}
+      </span>
+    </div>
+    <div class="service-card-body">
+      <h2 class="service-name">{{ .Name }}</h2>
+      <span class="service-url">{{ .Subdomain }}</span>
+    </div>
+    <div class="service-card-footer">
+      <span class="service-image">{{ .Image }}</span>
+    </div>
+  </div>
+  {{ end }}
+  {{ end }}
+</div>
+{{ end }}
+{{ end }}

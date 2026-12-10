@@ -1,0 +1,50 @@
+#  yaml-language-server: $schema=../basefile.schema.json
+#  vim: ft=yaml
+name: fullapp
+description: Full-featured example showing every Basefile field
+version: 2.3.1
+image: ubuntu:24.04
+port: 9000
+
+env:
+  APP_ENV: production
+  LOG_LEVEL: info
+
+health: /healthz
+
+logs:
+  - /var/log/fullapp/app.log
+  - /var/log/fullapp/error.log
+
+setup:
+  base_url: APP_URL
+  auth:
+    type: oidc
+    callback_path: /auth/callback
+    env:
+      issuer: OIDC_ISSUER
+      client_id: OIDC_CLIENT_ID
+      client_secret: OIDC_CLIENT_SECRET
+      callback_url: OIDC_CALLBACK_URL
+  data:
+    - name: data
+      path: /var/lib/bases/fullapp/data
+    - name: db
+      path: /var/lib/bases/fullapp/db
+    - name: config
+      path: /var/lib/bases/fullapp/config
+
+tasks:
+  install: |
+    apt-get update -y
+    apt-get install -y fullapp
+    fullapp migrate --db /var/lib/bases/fullapp/db
+  start: |
+    fullapp serve --port 9000 \
+      --db /var/lib/bases/fullapp/db \
+      --data /var/lib/bases/fullapp/data \
+      --config /var/lib/bases/fullapp/config
+  backup:db: |
+    fullapp dump --output /var/lib/bases/fullapp/db/backup.sql
+  backup:config: |
+    cp -r /var/lib/bases/fullapp/config /var/lib/bases/fullapp/data/config-backup

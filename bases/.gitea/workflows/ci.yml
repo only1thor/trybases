@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        run: go build ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      # The repo's .golangci.yml is v2-format, so a v2 binary is required.
+      # Installed via the official install script (pinned) rather than
+      # golangci/golangci-lint-action, whose cache integration is unreliable
+      # on Gitea Actions runners.
+      #
+      # Pinned to v2.11.4: the version current when the lint profile was
+      # written, and the latest that runs clean on this repo. v2.12.x adds
+      # new gosec rules (G124, G710) and changed goconst behaviour, which
+      # surface ~57 new findings — bump deliberately, fixing those first.
+      - name: Install golangci-lint
+        run: curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b "$(go env GOPATH)/bin" v2.11.4
+
+      - name: Lint
+        run: |
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          golangci-lint run ./...
+
+      - name: Test
+        run: go test ./...

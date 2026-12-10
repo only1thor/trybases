@@ -1,0 +1,187 @@
+{{ define "stopped" }}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ .ServiceName }} — stopped</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg:          #f9f8f6;
+      --text:        #111111;
+      --muted:       #6b6b6b;
+      --border:      #dddbd6;
+      --accent:      #2a5f4f;
+      --amber:       #d97706;
+      --amber-deep:  #92400e;
+      --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Monaco, Consolas,
+              'Liberation Mono', 'Courier New', monospace;
+    }
+
+    body {
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      display: grid;
+      place-items: center;
+      padding: 2rem;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      border: 1px solid var(--border);
+      padding: 2.25rem 2.5rem 2rem;
+      animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* ── brand ── */
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.6875rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 2.5rem;
+      animation: rise 0.5s 0.05s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .brand-mark {
+      display: block;
+      width: 6px;
+      height: 6px;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    /* ── service name ── */
+    .service-name {
+      font-size: clamp(1.625rem, 5.5vw, 2.25rem);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.05;
+      color: var(--text);
+      margin-bottom: 1.25rem;
+      animation: rise 0.5s 0.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* ── status row ── */
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      margin-bottom: 2rem;
+      animation: rise 0.5s 0.15s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--amber);
+      flex-shrink: 0;
+      animation: pulse 2.6s ease-in-out infinite;
+    }
+
+    .status-label {
+      font-size: 0.6875rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--amber-deep);
+      font-weight: 600;
+    }
+
+    /* ── divider ── */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin-bottom: 1.75rem;
+      animation: rise 0.5s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* ── message ── */
+    .message {
+      font-size: 0.8125rem;
+      color: var(--muted);
+      line-height: 1.75;
+      animation: rise 0.5s 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .message code {
+      color: var(--text);
+      background: var(--border);
+      padding: 0.1em 0.35em;
+      font-size: 0.875em;
+    }
+
+    /* ── footer ── */
+    .footer {
+      margin-top: 2.25rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.625rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--border);
+      animation: rise 0.5s 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* ── animations ── */
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.3; }
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg:          #141210;
+        --text:        #ede8de;
+        --muted:       #857e75;
+        --border:      #2c2924;
+        --accent:      #4a9f82;
+        --amber:       #e07800;
+        --amber-deep:  #c56a00;
+      }
+    }
+  </style>
+</head>
+<body>
+  <article class="card">
+    <header class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      bases
+    </header>
+
+    <h1 class="service-name">{{ .ServiceName }}</h1>
+
+    <div class="status-row" role="status" aria-label="Service stopped">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="status-label">Stopped</span>
+    </div>
+
+    <hr class="divider">
+
+    <p class="message">
+      <code>{{ .ServiceName }}</code> has been stopped and is currently
+      unavailable. The service may be brought back online by its administrator.
+    </p>
+
+    <footer class="footer">bases — self-hosted service manager</footer>
+  </article>
+</body>
+</html>
+{{ end }}

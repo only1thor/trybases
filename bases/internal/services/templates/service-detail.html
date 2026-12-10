@@ -1,0 +1,305 @@
+{{ define "content" }}
+<div class="service-page">
+
+  <div class="service-breadcrumb">
+    <a href="/services" class="breadcrumb-link">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+      Services
+    </a>
+  </div>
+
+  <div class="service-header">
+    <div class="service-identity">
+      <h1 class="service-name">{{ .Name }}</h1>
+      <div class="service-meta">
+        <span>
+          {{- template "status-badge" . }}
+        </span>
+        <span class="service-meta-sep" aria-hidden="true">&middot;</span>
+        <span class="service-meta-item">
+          <a href="https://{{ .Subdomain }}" target="_blank" rel="noopener">{{ .Subdomain }}</a>
+        </span>
+        <span class="service-meta-sep" aria-hidden="true">&middot;</span>
+        <span class="service-meta-item">{{ .Uptime }}</span>
+        {{ if .Version }}
+        <span class="service-meta-sep" aria-hidden="true">&middot;</span>
+        <span class="service-meta-item">{{ .Version }}</span>
+        {{ end }}
+        <span class="service-meta-sep" aria-hidden="true">&middot;</span>
+        <span class="service-meta-item">{{ .Image }}</span>
+      </div>
+    </div>
+
+    {{ if .IsAdmin }}
+    {{ template "service-controls" . }}
+    {{ end }}
+  </div>
+
+  <div class="tab-bar" role="tablist">
+    {{ if .Logs }}
+    <a href="#logs" class="tab-btn" role="tab">Logs</a>
+    {{ end }}
+    <a href="#env" class="tab-btn" role="tab">Environment</a>
+    <a href="#storage" class="tab-btn" role="tab">Storage</a>
+  </div>
+
+  <div class="tab-content">
+
+    {{ if .Logs }}
+    <section class="tab-panel" id="logs" role="tabpanel">
+      <div class="log-panel-header">
+        <div class="log-live-indicator">
+          <span class="log-live-dot" id="live-dot"></span>
+          <span class="log-live-label" id="live-label">Paused</span>
+        </div>
+        {{ if gt (len .Logs) 1 }}
+        <div class="log-file-select-wrap">
+          <form method="get" action="/services/{{ .Name }}#logs">
+            <select name="log" class="log-file-select" aria-label="Log file" onchange="this.form.submit()">
+              {{ range .Logs }}
+              <option value="{{ .Index }}" {{ if eq .Index $.ActiveLog }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+            <svg class="log-file-select-chevron" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </form>
+        </div>
+        {{ end }}
+        <div class="log-header-actions">
+          <button class="log-action-btn" id="log-clear">Clear</button>
+        </div>
+      </div>
+      <div class="log-body" id="log-body">
+        {{ range .StaticLines }}
+        <div class="log-line">
+          <span class="log-ts"></span>
+          <span class="log-msg">{{ . }}</span>
+        </div>
+        {{ end }}
+      </div>
+      <button class="log-jump-btn" id="log-jump">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+        Jump to latest
+      </button>
+    </section>
+    {{ end }}
+
+    <section class="tab-panel" id="env" role="tabpanel">
+      <div class="env-panel">
+        <p class="env-section-title">Environment variables</p>
+        {{ if .Env }}
+        <div class="env-rows">
+          {{ range .Env }}
+          <div class="env-row">
+            <span class="env-key">{{ .Key }}</span>
+            <span class="env-value{{ if .Secret }} env-value--secret{{ end }}">{{ .Value }}</span>
+          </div>
+          {{ end }}
+        </div>
+        {{ else }}
+        <p class="env-empty">No environment variables configured.</p>
+        {{ end }}
+      </div>
+    </section>
+
+    <section class="tab-panel" id="storage" role="tabpanel">
+      <div class="storage-panel">
+        <p class="storage-section-title">Storage paths</p>
+        {{ if .Storage }}
+        <div class="storage-rows">
+          {{ range .Storage }}
+          <div class="storage-row">
+            <div class="storage-row-left">
+              <span class="storage-label">{{ .Label }}</span>
+              <span class="storage-path">{{ .HostPath }}</span>
+            </div>
+          </div>
+          {{ end }}
+        </div>
+        {{ else }}
+        <p class="storage-empty">No storage mounts configured.</p>
+        {{ end }}
+      </div>
+    </section>
+
+  </div>
+</div>
+<script>
+(function() {
+  'use strict';
+
+  // Tab switching — mark container so CSS no-JS fallback is disabled
+  var tabContent = document.querySelector('.tab-content');
+  if (tabContent) tabContent.classList.add('js-tabs');
+  var tabBtns = document.querySelectorAll('.tab-btn');
+  var tabPanels = document.querySelectorAll('.tab-panel');
+
+  function showTab(id) {
+    tabPanels.forEach(function(p) { p.classList.toggle('active', p.id === id); });
+    tabBtns.forEach(function(b) { b.classList.toggle('active', b.getAttribute('href') === '#' + id); });
+  }
+
+  function activateFromHash() {
+    var hash = location.hash.replace('#', '');
+    var ids = Array.from(tabPanels).map(function(p) { return p.id; });
+    showTab(ids.indexOf(hash) >= 0 ? hash : ids[0]);
+  }
+  activateFromHash();
+  window.addEventListener('hashchange', activateFromHash);
+
+  // Destroy inline confirm — use event delegation so it survives HTMX swaps
+  document.addEventListener('click', function(e) {
+    if (e.target.closest('#destroy-trigger')) {
+      e.preventDefault();
+      var sc = document.getElementById('service-controls');
+      var dc = document.getElementById('destroy-confirm');
+      if (sc) sc.style.display = 'none';
+      if (dc) dc.classList.add('visible');
+    } else if (e.target.closest('#destroy-cancel')) {
+      var sc = document.getElementById('service-controls');
+      var dc = document.getElementById('destroy-confirm');
+      if (sc) sc.style.display = '';
+      if (dc) dc.classList.remove('visible');
+    }
+  });
+
+  // Log streaming
+  var logBody = document.getElementById('log-body');
+  var liveDot = document.getElementById('live-dot');
+  var liveLabel = document.getElementById('live-label');
+  var logClear = document.getElementById('log-clear');
+  var logJump = document.getElementById('log-jump');
+  if (!logBody) return;
+
+  var es = null;
+  var activeLog = {{ .ActiveLog }};
+  var atBottom = true;
+  var serviceName = {{ .NameJSON }};
+
+  var TS_PATTERNS = [
+    { re: /^(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2})\s+(.*)$/, ts: 1, msg: 2 },
+    { re: /^(\d{2}:\d{2}:\d{2})\s+(.*)$/, ts: 1, msg: 2 },
+    { re: /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)\s+(.*)$/, ts: 1, msg: 2 },
+    { re: /^([A-Z][a-z]{2}\s+\d{1,2} \d{2}:\d{2}:\d{2})\s+(.*)$/, ts: 1, msg: 2 }
+  ];
+
+  function parseLevel(msg) {
+    var l = msg.toLowerCase();
+    if (/\berr(or|:)?\b/.test(l)) return 'error';
+    if (/\bwarn\b/.test(l)) return 'warn';
+    if (/\b(ok|success|started|listening)\b/.test(l)) return 'ok';
+    return '';
+  }
+
+  function appendLine(rawLine) {
+    if (!rawLine) return;
+    var div = document.createElement('div');
+    div.className = 'log-line new';
+    setTimeout(function() { div.classList.remove('new'); }, 300);
+
+    var ts = '', msg = rawLine;
+    for (var i = 0; i < TS_PATTERNS.length; i++) {
+      var m = rawLine.match(TS_PATTERNS[i].re);
+      if (m) { ts = m[TS_PATTERNS[i].ts]; msg = m[TS_PATTERNS[i].msg]; break; }
+    }
+
+    var level = parseLevel(msg);
+    if (level) div.classList.add('log-line--' + level);
+
+    var tsEl = document.createElement('span');
+    tsEl.className = 'log-ts';
+    tsEl.textContent = ts.length > 8 ? ts.slice(-8) : ts;
+
+    var msgEl = document.createElement('span');
+    msgEl.className = 'log-msg';
+    msgEl.textContent = msg;
+
+    div.appendChild(tsEl);
+    div.appendChild(msgEl);
+    logBody.appendChild(div);
+
+    if (atBottom) logBody.scrollTop = logBody.scrollHeight;
+  }
+
+  function setLive(streaming) {
+    if (liveDot) liveDot.classList.toggle('streaming', streaming);
+    if (liveLabel) {
+      liveLabel.classList.toggle('streaming', streaming);
+      liveLabel.textContent = streaming ? 'Live' : 'Paused';
+    }
+  }
+
+  function startStream(logIndex) {
+    if (es) { es.close(); es = null; }
+    setLive(false);
+    es = new EventSource('/services/' + serviceName + '/logs/stream?log=' + logIndex);
+    es.onopen = function() { setLive(true); };
+    es.onmessage = function(e) {
+      var parsed = JSON.parse(e.data);
+      appendLine(parsed.line);
+    };
+    es.onerror = function() { setLive(false); };
+    es.addEventListener('error', function(e) {
+      if (e.data) {
+        appendLine('\u2014 ' + e.data + ' \u2014');
+        setLive(false);
+        es.close();
+        es = null;
+      }
+    });
+  }
+
+  // Log file selector
+  var logSelect = document.querySelector('.log-file-select');
+  if (logSelect) {
+    logSelect.addEventListener('change', function() {
+      activeLog = parseInt(this.value, 10);
+      logBody.innerHTML = '';
+      startStream(activeLog);
+    });
+    logSelect.closest('form').addEventListener('submit', function(e) { e.preventDefault(); });
+  }
+
+  // Clear button
+  if (logClear) {
+    logClear.addEventListener('click', function() { logBody.innerHTML = ''; });
+  }
+
+  // Jump-to-latest button
+  logBody.addEventListener('scroll', function() {
+    atBottom = logBody.scrollTop + logBody.clientHeight >= logBody.scrollHeight - 60;
+    if (logJump) logJump.classList.toggle('visible', !atBottom);
+  });
+  if (logJump) {
+    logJump.addEventListener('click', function() {
+      logBody.scrollTop = logBody.scrollHeight;
+    });
+  }
+
+  // Start streaming when Logs tab is visible
+  var logsPanel = document.getElementById('logs');
+  if (logsPanel) {
+    if (logsPanel.classList.contains('active')) {
+      logBody.innerHTML = '';
+      startStream(activeLog);
+    }
+    tabBtns.forEach(function(btn) {
+      if (btn.getAttribute('href') === '#logs') {
+        btn.addEventListener('click', function() {
+          if (!es) {
+            logBody.innerHTML = '';
+            startStream(activeLog);
+          }
+        });
+      }
+    });
+    tabBtns.forEach(function(btn) {
+      if (btn.getAttribute('href') !== '#logs') {
+        btn.addEventListener('click', function() {
+          if (es) { es.close(); es = null; setLive(false); }
+        });
+      }
+    });
+  }
+})();
+</script>
+{{ end }}

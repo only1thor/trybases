@@ -1,0 +1,208 @@
+{{ define "auth-content" }}
+      <p class="splash-eyebrow" aria-hidden="true">Sign in to</p>
+      <h1 class="splash-name">{{ .ServiceName }}</h1>
+
+      <div class="passkey-area">
+        <button class="btn-passkey" id="passkeyBtn" aria-label="Sign in with passkey">
+          <span class="passkey-icon" id="passkeyIcon" aria-hidden="true">
+            <svg id="iconFingerprint" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+              <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+              <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+              <path d="M2 12a10 10 0 0 1 18-6"/>
+              <path d="M2 17c1.71-.86 3.5-1.54 5-2"/>
+              <path d="M8.71 5.28C9.42 4.5 10.16 4 12 4a8 8 0 0 1 8 8"/>
+              <path d="M20 14c.37 3.2.43 5.53.22 6.5"/>
+            </svg>
+            <svg id="iconCheck" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+              <path class="check-path" d="M4 13l5 5L20 7"/>
+            </svg>
+          </span>
+          <span class="passkey-text">
+            <span class="passkey-label" id="passkeyLabel">Use passkey</span>
+            <span class="passkey-hint" id="passkeyHint">Touch ID · Face ID · hardware key</span>
+          </span>
+          <svg class="passkey-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+          <svg class="passkey-spinner" viewBox="0 0 24 24" aria-hidden="true"></svg>
+        </button>
+
+        <div class="auth-error" id="authError" role="alert" aria-live="assertive" hidden>
+          <svg class="auth-error-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <div class="auth-error-body">
+            <span class="auth-error-msg" id="authErrorMsg">Authentication failed. Please try again.</span>
+            <button class="btn-retry" id="retryBtn">Try again</button>
+          </div>
+        </div>
+      </div>
+{{ end }}
+
+{{ define "auth-scripts" }}
+  <script>
+    const splash       = document.querySelector('.splash');
+    const btn          = document.getElementById('passkeyBtn');
+    const label        = document.getElementById('passkeyLabel');
+    const hint         = document.getElementById('passkeyHint');
+    const iconFp       = document.getElementById('iconFingerprint');
+    const iconCheck    = document.getElementById('iconCheck');
+    const authError    = document.getElementById('authError');
+    const authErrorMsg = document.getElementById('authErrorMsg');
+    const retryBtn     = document.getElementById('retryBtn');
+
+    const authRequestID = "{{.AuthRequestID}}";
+
+    function b64url(s) {
+      s = s.replace(/-/g, '+').replace(/_/g, '/');
+      const str = atob(s);
+      const buf = new Uint8Array(str.length);
+      for (let i = 0; i < str.length; i++) buf[i] = str.charCodeAt(i);
+      return buf.buffer;
+    }
+    function b64urlEnc(buf) {
+      const bytes = new Uint8Array(buf);
+      let s = '';
+      for (const b of bytes) s += String.fromCharCode(b);
+      return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+    }
+
+    function showWaiting() {
+      btn.classList.remove('success');
+      btn.classList.add('waiting');
+      label.textContent = 'Waiting for authenticator\u2026';
+      authError.hidden = true;
+    }
+
+    function showError(msg) {
+      btn.classList.remove('waiting');
+      label.textContent = 'Use passkey';
+      authErrorMsg.textContent = msg || 'Something went wrong. Please try again.';
+      authError.hidden = false;
+    }
+
+    function showSuccess() {
+      btn.classList.remove('waiting');
+      btn.classList.add('success');
+      iconFp.style.display = 'none';
+      iconCheck.style.display = '';
+      void iconCheck.offsetWidth;
+      iconCheck.querySelector('.check-path').style.animation = 'none';
+      void iconCheck.offsetWidth;
+      iconCheck.querySelector('.check-path').style.animation = '';
+      label.textContent = 'Signed in';
+      hint.textContent  = 'Welcome back';
+      splash.classList.add('success');
+      setTimeout(function () {
+        splash.classList.add('departing');
+        document.body.classList.add('auth-departing');
+      }, 850);
+    }
+
+    // retryAction: function to re-run the ceremony, or null when the session
+    // was consumed by a server error and a page reload is needed.
+    var retryAction = null;
+
+    function runLogin() {
+      showWaiting();
+
+      // Fetch a fresh challenge from the server. The server creates the
+      // ceremony session and sets the bases-webauthn-session cookie here,
+      // not at page-render time, so parallel background requests (e.g.
+      // favicon) cannot corrupt the session before the user acts.
+      fetch('/login/begin', {method: 'GET'}).then(function (beginRes) {
+        if (!beginRes.ok) {
+          return beginRes.text().then(function (msg) {
+            retryAction = runLogin;
+            showError(msg || 'Could not start login. Please try again.');
+          });
+        }
+        return beginRes.json().then(function (rawOptions) {
+          // Deep-clone so b64url() mutations don't affect the parsed object.
+          var options = JSON.parse(JSON.stringify(rawOptions));
+
+          options.publicKey.challenge = b64url(options.publicKey.challenge);
+          if (options.publicKey.allowCredentials) {
+            options.publicKey.allowCredentials = options.publicKey.allowCredentials.map(
+              function (c) { return Object.assign({}, c, {id: b64url(c.id)}); }
+            );
+          }
+
+          return navigator.credentials.get(options).then(function (cred) {
+            var r = cred.response;
+            var payload = {
+              authRequestID: authRequestID,
+              credential: {
+                id:    cred.id,
+                rawId: b64urlEnc(cred.rawId),
+                type:  cred.type,
+                response: {
+                  authenticatorData: b64urlEnc(r.authenticatorData),
+                  clientDataJSON:    b64urlEnc(r.clientDataJSON),
+                  signature:         b64urlEnc(r.signature),
+                  userHandle:        r.userHandle ? b64urlEnc(r.userHandle) : null,
+                },
+              },
+            };
+
+            return fetch('/login', {
+              method:  'POST',
+              headers: {'Content-Type': 'application/json'},
+              body:    JSON.stringify(payload),
+              redirect: 'manual',
+            }).then(function (res) {
+              if (res.type === 'opaqueredirect' || res.ok) {
+                // Success — show animation then navigate.
+                showSuccess();
+                setTimeout(function () {
+                  window.location.href = '/authorize/callback?id=' + encodeURIComponent(authRequestID);
+                }, 1600);
+                return;
+              }
+              // Server error — FinishLogin consumed the session cookie via
+              // LoadAndDelete. The session is gone; retry must call /login/begin
+              // again for a fresh challenge, which runLogin already does.
+              return res.text().then(function (msg) {
+                retryAction = null;
+                showError(msg || 'Login failed');
+              });
+            });
+          }).catch(function (e) {
+            // Browser error (DOMException from navigator.credentials.get, user
+            // cancelled, hardware timeout). The session cookie is still valid —
+            // retry in-place by calling runLogin again for a fresh challenge.
+            console.error('WebAuthn get error:', e);
+            fetch('/client-error', {
+              method:  'POST',
+              headers: {'Content-Type': 'application/json'},
+              body:    JSON.stringify({context: 'login', message: String(e), name: e.name || '', ua: navigator.userAgent}),
+            }).catch(function () {});
+            retryAction = runLogin;
+            showError(String(e));
+          });
+        });
+      }).catch(function () {
+        // Network error reaching /login/begin.
+        retryAction = runLogin;
+        showError('Could not connect. Please try again.');
+      });
+    }
+
+    btn.addEventListener('click', function () {
+      if (btn.classList.contains('waiting') || btn.classList.contains('success')) return;
+      runLogin();
+    });
+
+    retryBtn.addEventListener('click', function () {
+      authError.hidden = true;
+      if (retryAction) {
+        retryAction();
+      } else {
+        window.location.reload();
+      }
+    });
+  </script>
+{{ end }}

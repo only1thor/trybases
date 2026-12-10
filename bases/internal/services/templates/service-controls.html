@@ -1,0 +1,35 @@
+{{ define "service-controls" }}
+<div class="service-controls-wrap" id="service-controls-wrap">
+  {{ if .Error }}
+  <div class="notice notice--error">{{ .Error }}</div>
+  {{ end }}
+  <div class="service-controls" id="service-controls">
+    {{ if eq .Status "running" }}
+    <form action="/services/{{ .Name }}/stop" method="post">
+      <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
+      <button class="btn btn--secondary btn--sm" type="submit"
+              hx-post="/services/{{ .Name }}/stop"
+              hx-target="#service-controls-wrap"
+              hx-swap="outerHTML">Stop service</button>
+    </form>
+    {{ else if eq .Status "stopped" }}
+    <form action="/services/{{ .Name }}/start" method="post">
+      <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
+      <button class="btn btn--primary btn--sm" type="submit"
+              hx-post="/services/{{ .Name }}/start"
+              hx-target="#service-controls-wrap"
+              hx-swap="outerHTML">Start service</button>
+    </form>
+    {{ end }}
+    <a href="/services/{{ .Name }}/destroy/confirm" class="btn btn--danger btn--sm" id="destroy-trigger">Destroy&hellip;</a>
+  </div>
+  <div class="destroy-confirm" id="destroy-confirm">
+    <span class="destroy-confirm-msg">Permanently destroy <strong>{{ .Name }}</strong>?</span>
+    <form action="/services/{{ .Name }}/destroy" method="post">
+      <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
+      <button class="btn btn--danger btn--sm">Destroy</button>
+    </form>
+    <button class="btn btn--ghost btn--sm" id="destroy-cancel">Cancel</button>
+  </div>
+</div>
+{{ end }}

@@ -1,0 +1,60 @@
+{{ define "content" }}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Install service</h1>
+    <p class="page-subtitle">Point bases at a git repository to get started</p>
+  </div>
+</div>
+<div class="install-wrap">
+  {{ if .Error }}
+  <div class="notice notice--error" style="margin-bottom:var(--sp-6)">
+    {{ .Error }}
+    {{ if .ErrorDetail }}<pre class="log-error-output">{{ .ErrorDetail }}</pre>{{ end }}
+  </div>
+  {{ end }}
+  {{ if .Progress }}
+  <div id="install-region">
+    {{ template "install-progress" .Progress }}
+  </div>
+  {{ else }}
+  <form action="/install/preview" method="post"
+        hx-post="/install/preview" hx-target="#install-region" hx-swap="innerHTML">
+    <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
+    <div class="form-group">
+      <label for="source">Repository URL</label>
+      <input type="text" id="source" name="source"
+             placeholder="https://github.com/user/repo"
+             autocomplete="off" spellcheck="false" required>
+      <span class="url-resolve-hint" id="url-resolve-hint">
+        <span class="url-resolve-arrow">→</span>
+        <span class="url-resolve-full" id="url-resolve-full"></span>
+      </span>
+      <span class="form-hint">A public git repository containing a Basefile — or use <code>owner/repo</code> shorthand for code.bas.es</span>
+    </div>
+    <button type="submit" class="btn btn--primary">Preview</button>
+  </form>
+  <div id="install-region">
+    {{ if .PreviewData }}{{ template "install-preview-content" .PreviewData }}{{ end }}
+  </div>
+  {{ end }}
+</div>
+<script>
+(function () {
+  var SHORTHAND_BASE = 'https://code.bas.es/';
+  var SHORTHAND_RE = /^[A-Za-z0-9_.\-]+\/[A-Za-z0-9_.\-]+$/;
+  var input = document.getElementById('source');
+  var hint  = document.getElementById('url-resolve-hint');
+  var full  = document.getElementById('url-resolve-full');
+  if (!input) return;
+  input.addEventListener('input', function () {
+    var v = input.value.trim();
+    if (SHORTHAND_RE.test(v)) {
+      full.textContent = SHORTHAND_BASE + v;
+      hint.classList.add('visible');
+    } else {
+      hint.classList.remove('visible');
+    }
+  });
+})();
+</script>
+{{ end }}

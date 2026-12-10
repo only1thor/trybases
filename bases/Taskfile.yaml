@@ -1,0 +1,20 @@
+version: "3"
+
+tasks:
+  lint:
+    desc: Run linters
+    cmds:
+      - golangci-lint run
+  build:
+    desc: Build Bases
+    cmds:
+      - go build -o bases ./cmd/bases
+
+  run:
+    desc: Run Bases
+    cmds:
+      - go run ./cmd/bases
+  test:
+    desc: Run tests
+    cmds:
+      - go test -v -cover ./...

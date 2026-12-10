@@ -1,0 +1,1 @@
+(function(){var p=document.documentElement.getAttribute('data-theme-pref');var d=p==='dark'||(p!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.setAttribute('data-theme','dark');})()

@@ -1,0 +1,43 @@
+{{ define "content" }}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Users</h1>
+    <p class="page-subtitle">{{ .Total }} accounts · {{ .AdminCount }} admins</p>
+  </div>
+</div>
+
+{{ if .Users }}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Username</th>
+        <th scope="col">Email</th>
+        <th scope="col">Role</th>
+        <th scope="col">Passkeys</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{ range .Users }}
+      {{ template "user-row" . }}
+      {{ end }}
+    </tbody>
+  </table>
+</div>
+{{ else }}
+<p>No users yet.</p>
+{{ end }}
+
+<section class="invite-section">
+  <h2 class="invite-title">Invite someone</h2>
+  <p class="invite-description">Generate a single-use invite link. The recipient will be prompted to create a passkey on first sign-in.</p>
+  <form action="/users/invite" method="post" style="display:inline">
+    <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
+    <button class="btn btn--primary" type="submit"
+            hx-post="/users/invite" hx-target="#invite-result" hx-swap="outerHTML">
+      Generate invite link
+    </button>
+  </form>
+  <div id="invite-result"></div>
+</section>
+{{ end }}

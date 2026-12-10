@@ -1,0 +1,47 @@
+{{ define "install-preview-content" }}
+<div class="preview-card">
+  <div class="preview-card-header">
+    <span class="preview-card-title">Detected service</span>
+    <span class="preview-detected">Basefile found</span>
+  </div>
+  <div class="preview-card-body">
+    <p class="preview-service-name">{{ .Name }}</p>
+    <dl class="preview-kv">
+      {{ if .Version }}<dt>Version</dt><dd><code>{{ .Version }}</code></dd>{{ end }}
+      <dt>Image</dt><dd><code>{{ .Image }}</code></dd>
+    </dl>
+    <form action="/install/run" method="post"
+          hx-post="/install/run" hx-target="#install-region" hx-swap="innerHTML">
+      <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
+      <input type="hidden" name="source" value="{{ .SourcePath }}">
+      <input type="hidden" name="name" value="{{ .Name }}">
+      <div class="form-group">
+        <label for="subdomain">Subdomain</label>
+        <div class="subdomain-field">
+          <input
+            type="text"
+            id="subdomain"
+            name="subdomain"
+            class="subdomain-prefix-input"
+            value="{{ .SubdomainPrefix }}"
+            autocomplete="off"
+            spellcheck="false"
+            required
+            aria-describedby="subdomain-hint"
+          >
+          <span class="subdomain-domain-suffix" aria-hidden="true">.{{ .Domain }}</span>
+        </div>
+        <span class="form-hint" id="subdomain-hint">This is where the service will be reachable</span>
+      </div>
+      <div style="display:flex;gap:var(--sp-3)">
+        <button type="submit" class="btn btn--primary" hx-disabled-elt="this">Install</button>
+        <a href="/install" class="btn btn--ghost">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{{ end }}
+
+{{ define "install-preview" }}
+{{ template "install-preview-content" . }}
+{{ end }}

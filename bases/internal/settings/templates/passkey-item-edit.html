@@ -1,0 +1,23 @@
+{{ define "passkey-item-edit" }}
+<div class="passkey-item" data-credid="{{ .IDStr }}">
+  <form action="/settings/passkeys/{{ .IDStr }}/rename" method="POST" style="display:contents"
+        hx-post="/settings/passkeys/{{ .IDStr }}/rename"
+        hx-target="closest .passkey-item"
+        hx-swap="outerHTML">
+    <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
+    <div class="passkey-item-row">
+      {{ template "passkey-icon" }}
+      <div class="passkey-info">
+        <input class="passkey-rename-input" type="text" name="name" value="{{ .Name }}" autofocus>
+      </div>
+      <div class="passkey-actions">
+        <button class="passkey-action-btn" type="submit">Save</button>
+        <a class="passkey-action-btn" href="/settings"
+           hx-get="/settings/passkeys/{{ .IDStr }}"
+           hx-target="closest .passkey-item"
+           hx-swap="outerHTML">Cancel</a>
+      </div>
+    </div>
+  </form>
+</div>
+{{ end }}

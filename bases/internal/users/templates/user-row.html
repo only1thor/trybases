@@ -1,0 +1,51 @@
+{{ define "user-row" }}
+<tr id="user-row-{{ .ID }}" data-href="/users/{{ .ID }}">
+  <td class="cell-name">{{ .Username }}</td>
+  <td class="cell-mono">{{ .Email }}</td>
+  <td>
+    {{ if .IsAdmin }}
+    <span class="user-badge-admin">Admin</span>
+    {{ else }}
+    <span class="user-badge-member">Member</span>
+    {{ end }}
+  </td>
+  <td>
+    {{ if gt .PasskeyCount 0 }}
+    <span class="passkey-pips" title="{{ .PasskeyCount }} passkey{{ if gt .PasskeyCount 1 }}s{{ end }}">
+      {{ range .PasskeySlice }}<span class="passkey-pip"></span>{{ end }}
+    </span>
+    {{ else }}
+    <span class="passkey-none">none</span>
+    {{ end }}
+  </td>
+</tr>
+{{ end }}
+
+{{ define "user-row-error" }}
+<tr id="user-row-{{ .ID }}" data-href="/users/{{ .ID }}">
+  <td class="cell-name">{{ .Username }}</td>
+  <td class="cell-mono">{{ .Email }}</td>
+  <td>
+    {{ if .IsAdmin }}
+    <span class="user-badge-admin">Admin</span>
+    {{ else }}
+    <span class="user-badge-member">Member</span>
+    {{ end }}
+  </td>
+  <td>
+    <span class="notice notice--error">{{ .Error }}</span>
+  </td>
+</tr>
+{{ end }}
+
+{{ define "invite-result" }}
+<div id="invite-result">
+  {{ if .Error }}
+  <div class="notice notice--error">{{ .Error }}</div>
+  {{ else if .URL }}
+  <div class="invite-result">
+    <span class="invite-url">{{ .URL }}</span>
+  </div>
+  {{ end }}
+</div>
+{{ end }}

@@ -1,0 +1,13 @@
+{{ define "content" }}
+<div class="page-header">
+  <h1 class="page-title">Destroy {{ .Name }}?</h1>
+</div>
+<p>This will permanently destroy the <strong>{{ .Name }}</strong> service and its container. Data directories are not removed.</p>
+<div style="display:flex;gap:var(--sp-3);margin-top:var(--sp-6)">
+  <form action="/services/{{ .Name }}/destroy" method="post">
+    <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
+    <button class="btn btn--danger">Yes, destroy {{ .Name }}</button>
+  </form>
+  <a href="/services/{{ .Name }}" class="btn btn--secondary">Cancel</a>
+</div>
+{{ end }}

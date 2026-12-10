@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bas.es/schemas/basefile.schema.json",
+  "$defs": {
+    "AuthConfig": {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "",
+            "oidc"
+          ],
+          "description": "Authentication type. 'oidc' causes bases to register an OIDC client and inject credentials at start."
+        },
+        "callback_path": {
+          "type": "string",
+          "description": "OAuth2 callback path inside the container. Defaults to /auth/callback when type is oidc.",
+          "default": "/auth/callback"
+        },
+        "env": {
+          "$ref": "#/$defs/OIDCEnvNames"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "DataEntry": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "Shorthand: name only. Path defaults to /data/\u003cname\u003e."
+        },
+        {
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "Subdirectory name under /var/lib/bases/\u003cservice\u003e/."
+            },
+            "path": {
+              "type": "string",
+              "description": "Mount path inside the container. Defaults to /data/\u003cname\u003e."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "name"
+          ],
+          "description": "Long form: explicit name and container mount path."
+        }
+      ],
+      "description": "A data directory. String shorthand sets the name; the path defaults to /data/\u003cname\u003e. Long form allows an explicit container mount path."
+    },
+    "OIDCEnvNames": {
+      "properties": {
+        "issuer": {
+          "type": "string",
+          "description": "Env var name for the OIDC issuer URL. Defaults to OIDC_ISSUER.",
+          "default": "OIDC_ISSUER"
+        },
+        "client_id": {
+          "type": "string",
+          "description": "Env var name for the OIDC client ID. Defaults to OIDC_CLIENT_ID.",
+          "default": "OIDC_CLIENT_ID"
+        },
+        "client_secret": {
+          "type": "string",
+          "description": "Env var name for the OIDC client secret. Defaults to OIDC_CLIENT_SECRET.",
+          "default": "OIDC_CLIENT_SECRET"
+        },
+        "callback_url": {
+          "type": "string",
+          "description": "Env var name for the OIDC callback URL. Defaults to OIDC_CALLBACK_URL.",
+          "default": "OIDC_CALLBACK_URL"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "SetupConfig": {
+      "properties": {
+        "base_url": {
+          "type": "string",
+          "description": "Environment variable name for the service's public URL (https://\u003csubdomain\u003e). Defaults to BASE_URL.",
+          "default": "BASE_URL"
+        },
+        "auth": {
+          "$ref": "#/$defs/AuthConfig"
+        },
+        "data": {
+          "items": {
+            "$ref": "#/$defs/DataEntry"
+          },
+          "type": "array",
+          "description": "Persistent data directories. Each entry is created under /var/lib/bases/\u003cname\u003e/ on the host and bind-mounted into the container."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "TaskList": {
+      "properties": {
+        "install": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "description": "Run once after the container is first started during installation."
+        },
+        "start": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "description": "Run in the background each time the service starts. Must exit — do not block."
+        }
+      },
+      "patternProperties": {
+        "^backup:.+$": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "description": "Run before copying data directories during a backup. Key format: backup:\u003clabel\u003e."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "Lifecycle shell scripts run as root inside the container. Unknown keys are rejected."
+    }
+  },
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "Service name. Used as the Incus container name, subdomain prefix, and data directory name. Lowercase alphanumeric and hyphens only."
+    },
+    "description": {
+      "type": "string",
+      "description": "Human-readable description displayed in the bases web UI. No effect on behaviour."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Git tag to check out during installation. Required for URL-based installs; ignored for local installs. Must start with an alphanumeric character (never a dash)."
+    },
+    "image": {
+      "type": "string",
+      "description": "Incus container image reference, e.g. ubuntu:24.04."
+    },
+    "port": {
+      "type": "integer",
+      "maximum": 65535,
+      "minimum": 1,
+      "description": "TCP port the service listens on inside the container."
+    },
+    "env": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object",
+      "description": "Static environment variables injected into the container at every start."
+    },
+    "setup": {
+      "$ref": "#/$defs/SetupConfig"
+    },
+    "tasks": {
+      "$ref": "#/$defs/TaskList"
+    },
+    "logs": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array",
+      "description": "Log file paths inside the container to tail."
+    },
+    "health": {
+      "type": "string",
+      "description": "Health check URL path inside the container."
+    },
+    "auth": {
+      "type": "object",
+      "description": "Accepted at top level for compatibility but ignored by the struct decoder — use setup.auth instead.",
+      "deprecated": true
+    },
+    "data": {
+      "type": "array",
+      "description": "Accepted at top level for compatibility but ignored by the struct decoder — use setup.data instead.",
+      "deprecated": true
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "name",
+    "image",
+    "port"
+  ],
+  "title": "Basefile",
+  "description": "Schema for a bases Basefile. Generated from internal/basefile/basefile.go."
+}

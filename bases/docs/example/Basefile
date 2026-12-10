@@ -1,0 +1,21 @@
+name: myapp
+description: My example application
+version: 1.0.0
+image: ubuntu:24.04
+port: 8080
+
+env:
+  APP_ENV: production
+
+setup:
+  data:
+    - name: data
+      path: /var/lib/bases/myapp/data
+
+tasks:
+  install: |
+    apt-get update -y
+    apt-get install -y myapp
+    myapp init --data-dir /var/lib/bases/myapp/data
+  start: |
+    myapp serve --port 8080 --data-dir /var/lib/bases/myapp/data
