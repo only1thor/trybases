@@ -9,7 +9,7 @@ the guest: bases' UI at `/`, services at `/s/<name>/`.
 ```sh
 source env.sh
 demo/build-payload.sh            # bases + apps + container rootfs -> .cache/demo/payload.ext4
-node demo/web/server.mjs 8000    # outside the Claude sandbox: run it yourself with `! ` or in a terminal
+node demo/web/server.mjs 8000    # dev server on http://localhost:8000
 ```
 
 Open **http://localhost:8000/shell/** (use `localhost`, not `127.0.0.1`:
