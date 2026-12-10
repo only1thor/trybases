@@ -1,5 +1,9 @@
 # Vendored inputs (fetched 2026-12-09, all gitignored)
 
+The demo build needs only what `demo/fetch.sh` downloads (pinned with
+sha256 in `demo/vendor.lock`, marki built from its Go module): that is what
+CI uses. The rest below was fetched for the spikes and local work.
+
 Source `env.sh` first: repo-local Go/Node/pnpm/Zig and caches (sandbox has no network by default, Nix daemon unusable).
 
 | Path | What |

@@ -1,16 +1,15 @@
 // Passkey registration + sign-in through the relay, in headless Chromium with
 // a CDP virtual authenticator (Chromium only; real browsers are a manual check).
 //   node demo/web/test/passkey.mjs
-import { chromium } from "../../../.tools/pw/node_modules/playwright-core/index.mjs";
+import { launch } from "./browser.mjs";
 import { startServer } from "../server.mjs";
 
-const CHROME = new URL("../../../.tools/bin/chrome-headless", import.meta.url).pathname;
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}: ${name}${detail ? ` — ${detail}` : ""}`); };
 
 const server = await startServer(0);
 const origin = `http://localhost:${server.address().port}`;
-const browser = await chromium.launch({ executablePath: CHROME, args: ["--no-sandbox"] });
+const browser = await launch();
 try {
 	const ctx = await browser.newContext();
 	// SIMULATE_FIREFOX=1: no Request.prototype.body (Firefox), to check the shell's polyfill.

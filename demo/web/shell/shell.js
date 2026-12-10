@@ -42,6 +42,14 @@ async function start() {
 	await navigator.serviceWorker.ready;
 	log(`service worker ${reg.active ? "active" : "installing"}`);
 	mark("sw");
+	// No COOP/COEP from the host: the worker adds them; reload once to get them.
+	if (!crossOriginIsolated && !sessionStorage.getItem("bases-demo-coi-reload")) {
+		sessionStorage.setItem("bases-demo-coi-reload", "1");
+		log("reloading for cross-origin isolation");
+		location.reload();
+		return new Promise(() => {});
+	}
+	sessionStorage.removeItem("bases-demo-coi-reload");
 	if (!navigator.locks) return boot();
 	await navigator.locks.request(LOCK, { ifAvailable: true }, async (lock) => {
 		if (!lock) return follow();

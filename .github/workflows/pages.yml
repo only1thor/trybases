@@ -1,0 +1,100 @@
+# Build the demo (bases for arm64, the payload disk, the static site), test it
+# in headless Chrome, and deploy main to GitHub Pages.
+# Repo settings: Pages -> Source: GitHub Actions, custom domain set there (an
+# Actions deploy ignores CNAME files). COOP/COEP come from Cloudflare
+# (demo/README.md, "Hosting").
+name: pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.x"
+          cache: false # env.sh keeps Go's caches in .cache/go (cached below)
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: demo/web/package-lock.json
+
+      - name: Cache pinned downloads
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: vendor-${{ hashFiles('demo/vendor.lock', 'demo/fetch.sh') }}
+
+      - name: Cache Go modules and builds
+        uses: actions/cache@v4
+        with:
+          path: .cache/go
+          key: go-${{ hashFiles('bases/go.sum') }}
+          restore-keys: go-
+
+      - name: Fetch pinned inputs
+        run: . ./env.sh && demo/fetch.sh
+
+      - name: Test bases
+        working-directory: bases
+        run: . ../env.sh && go vet ./... && go test ./...
+
+      - name: Build payload disk and site
+        run: demo/build-payload.sh && demo/build-site.sh
+
+      - name: Install test tools
+        working-directory: demo/web
+        run: npm ci
+
+      - name: Unit tests
+        working-directory: demo/web
+        run: node --test test/*.test.mjs
+
+      - name: Browser tests (headless Chrome, built site)
+        working-directory: demo/web
+        env:
+          SITE: .cache/site
+        run: |
+          google-chrome --version
+          node test/e2e.mjs
+          NO_COI=1 node test/e2e.mjs   # host without COOP/COEP: the worker adds them
+          node test/passkey.mjs
+          node test/persist.mjs
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: .cache/site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

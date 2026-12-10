@@ -2,16 +2,15 @@
 // boot -> bases UI in the iframe -> install marki -> /s/marki/ in the iframe
 // and in a second tab -> cookie bridge -> asleep page once the shell is closed.
 //   node demo/web/test/e2e.mjs
-import { chromium } from "../../../.tools/pw/node_modules/playwright-core/index.mjs";
+import { launch } from "./browser.mjs";
 import { startServer } from "../server.mjs";
 
-const CHROME = new URL("../../../.tools/bin/chrome-headless", import.meta.url).pathname;
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}: ${name}${detail ? ` — ${detail}` : ""}`); };
 
 const server = await startServer(0);
 const origin = `http://localhost:${server.address().port}`;
-const browser = await chromium.launch({ executablePath: CHROME, args: ["--no-sandbox"] });
+const browser = await launch();
 try {
 	const ctx = await browser.newContext();
 	const shell = await ctx.newPage();
@@ -53,6 +52,14 @@ try {
 	await new Promise((r) => setTimeout(r, 500));
 	const asleep = await tab2.goto(`${origin}/s/marki/`);
 	check("asleep page when shell is closed", asleep.status() === 503 && /asleep/.test(await tab2.content()), `status ${asleep.status()}`);
+
+	if (process.env.SITE) {
+		// A first visit (no Service Worker yet) to a deep link lands on the shell.
+		const fresh = await (await browser.newContext()).newPage();
+		await fresh.goto(`${origin}/s/marki/`);
+		await fresh.waitForURL(`${origin}/shell/`, { timeout: 10000 }).catch(() => {});
+		check("first visit to a deep link opens the shell", fresh.url() === `${origin}/shell/`, fresh.url());
+	}
 } finally {
 	await browser.close();
 	server.close();

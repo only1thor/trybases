@@ -1,9 +1,8 @@
 // State across reloads, the one-tab lock and Reset, in headless Chromium.
 //   node demo/web/test/persist.mjs
-import { chromium } from "../../../.tools/pw/node_modules/playwright-core/index.mjs";
+import { launch } from "./browser.mjs";
 import { startServer } from "../server.mjs";
 
-const CHROME = new URL("../../../.tools/bin/chrome-headless", import.meta.url).pathname;
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}: ${name}${detail ? ` — ${detail}` : ""}`); };
 const ready = async (page) => {
@@ -14,7 +13,7 @@ const poll = async (fn, ms = 60000) => { const end = Date.now() + ms; for (;;) {
 
 const server = await startServer(0);
 const origin = `http://localhost:${server.address().port}`;
-const browser = await chromium.launch({ executablePath: CHROME, args: ["--no-sandbox"] });
+const browser = await launch();
 try {
 	const ctx = await browser.newContext();
 	const shell = await ctx.newPage();

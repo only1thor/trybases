@@ -17,7 +17,7 @@
 //   sw -> page: {t:"cancel"}
 "use strict";
 
-const SHELL = /^\/(shell\/|sdk\/|img\/|sw\.js$)/;
+const SHELL = /^\/(shell\/|sdk\/|img\/|sw\.js$|THIRD-PARTY\.md$)/;
 const ACCEPT_MS = 5000;
 const HEAD_MS = 120000;
 const COEP = "require-corp";
@@ -31,7 +31,13 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("fetch", (event) => {
 	const url = new URL(event.request.url);
-	if (url.origin !== location.origin || SHELL.test(url.pathname)) return;
+	if (url.origin !== location.origin) return;
+	if (SHELL.test(url.pathname)) {
+		// Shell pages: add COOP/COEP in case the host did not (the shell
+		// reloads once to pick them up). Everything else goes straight through.
+		if (event.request.mode === "navigate") event.respondWith(isolate(event.request));
+		return;
+	}
 	// Extend the worker's lifetime now, synchronously: Firefox rejects a
 	// waitUntil() made after the handler returned ("Failed to load ''").
 	let finish;
@@ -45,6 +51,16 @@ self.addEventListener("fetch", (event) => {
 		return text(502, `The relay failed: ${err?.message ?? err}`);
 	}));
 });
+
+/** A shell page with cross-origin isolation headers set. */
+async function isolate(req) {
+	const res = await fetch(req);
+	if (res.type === "opaqueredirect" || res.status === 0 || res.headers.get("cross-origin-embedder-policy")) return res;
+	const headers = new Headers(res.headers);
+	headers.set("cross-origin-opener-policy", "same-origin");
+	headers.set("cross-origin-embedder-policy", COEP);
+	return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
 
 /** Show a relay failure in the shell tabs' consoles. */
 async function report(msg) {
