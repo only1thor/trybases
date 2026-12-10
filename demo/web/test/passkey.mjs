@@ -73,6 +73,13 @@ try {
 	check("install from the UI finishes", /Done\.|is running/.test(progress) || new URL(tab.url()).pathname === "/services", `${((Date.now() - tInstall) / 1000).toFixed(1)}s`);
 	await tab.goto(`${origin}/services`);
 	check("marki listed under services", /marki/.test(await tab.textContent("body")));
+	const links = await tab.$$eval("a[href*=\"marki\"]", (as) => as.map((a) => a.getAttribute("href")));
+	check("service links use the demo path, not a subdomain", links.length > 0 && links.every((h) => h === `${origin}/s/marki`), links.join(" "));
+	await tab.goto(`${origin}/`);
+	const cards = await tab.$$eval("a.service-card", (as) => as.map((a) => a.getAttribute("href")));
+	check("dashboard card links to the demo path", cards.includes(`${origin}/s/marki`), cards.join(" "));
+	const viaCard = await tab.goto(cards[0]);
+	check("following the card opens marki", viaCard.status() === 200 && /Welcome to your wiki/.test(await tab.content()), tab.url());
 	const svc = await tab.goto(`${origin}/s/marki/`);
 	check("marki served at /s/marki/", svc.status() === 200 && /Welcome to your wiki/.test(await tab.content()));
 } finally {

@@ -22,7 +22,7 @@
       {{ range .Services }}
       <tr data-href="/services/{{ .Name }}">
         <td class="cell-name">{{ .Name }}</td>
-        <td class="cell-url"><a href="https://{{ .Subdomain }}" target="_blank" onclick="event.stopPropagation()">{{ .Subdomain }}</a></td>
+        <td class="cell-url"><a href="{{ .URL }}" target="_blank" onclick="event.stopPropagation()">{{ .Address }}</a></td>
         <td class="cell-mono">{{ .Uptime }}</td>
         <td>
           {{ template "status-badge" . }}

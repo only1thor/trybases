@@ -13,7 +13,7 @@
 <div class="services-grid">
   {{ range .Services }}
   {{ if or (eq .Status "running") (eq .Status "starting") }}
-  <a href="https://{{ .Subdomain }}" class="service-card service-card--{{ .Status }}" target="_blank" rel="noopener">
+  <a href="{{ .URL }}" class="service-card service-card--{{ .Status }}" target="_blank" rel="noopener">
     <div class="service-card-header">
       <span class="badge badge--{{ .Status }}">
         <span class="badge-dot" aria-hidden="true"></span>
@@ -22,7 +22,7 @@
     </div>
     <div class="service-card-body">
       <h2 class="service-name">{{ .Name }}</h2>
-      <span class="service-url">{{ .Subdomain }}</span>
+      <span class="service-url">{{ .Address }}</span>
     </div>
     <div class="service-card-footer">
       <span class="service-image">{{ .Image }}</span>
@@ -39,7 +39,7 @@
     </div>
     <div class="service-card-body">
       <h2 class="service-name">{{ .Name }}</h2>
-      <span class="service-url">{{ .Subdomain }}</span>
+      <span class="service-url">{{ .Address }}</span>
     </div>
     <div class="service-card-footer">
       <span class="service-image">{{ .Image }}</span>
@@ -56,7 +56,7 @@
     </div>
     <div class="service-card-body">
       <h2 class="service-name">{{ .Name }}</h2>
-      <span class="service-url">{{ .Subdomain }}</span>
+      <span class="service-url">{{ .Address }}</span>
     </div>
     <div class="service-card-footer">
       <span class="service-image">{{ .Image }}</span>

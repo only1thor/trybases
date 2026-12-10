@@ -310,10 +310,7 @@ func run(ctx context.Context, bf *basefile.Basefile, sourcePath string, cloned b
 	}
 
 	// 7. Inject BASE_URL (always — every service gets its public URL).
-	serviceURL := "https://" + subdomain
-	if cfg.ServiceURL != nil {
-		serviceURL = cfg.ServiceURL(bf.Name, subdomain)
-	}
+	serviceURL := cfg.URLFor(bf.Name, subdomain)
 	baseURLVarName := bf.Setup.BaseURL
 	progress("Injecting BASE_URL...")
 	if err = deps.Incus.SetEnv(ctx, bf.Name, map[string]string{
@@ -492,4 +489,13 @@ func CleanupStale(ctx context.Context, name, sourcesDir string, incus IncusClien
 		}
 	}
 	return nil
+}
+
+// URLFor is the public URL of a service: ServiceURL when set, else
+// "https://" + subdomain.
+func (c Config) URLFor(name, subdomain string) string {
+	if c.ServiceURL != nil {
+		return c.ServiceURL(name, subdomain)
+	}
+	return "https://" + subdomain
 }

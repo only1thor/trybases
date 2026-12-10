@@ -20,6 +20,7 @@ import (
 	"bases/internal/auth"
 	"bases/internal/basefile"
 	"bases/internal/healthcheck"
+	"bases/internal/install"
 	"bases/internal/lifecycle"
 	"bases/internal/web"
 )
@@ -38,6 +39,8 @@ const (
 type serviceRow struct {
 	Name      string
 	Subdomain string
+	URL       string // link to the running service
+	Address   string // URL as shown (no scheme)
 	Image     string
 	Status    string
 	Uptime    string
@@ -65,6 +68,8 @@ type serviceDetailData struct {
 	Name      string
 	NameJSON  template.JS
 	Subdomain string
+	URL       string
+	Address   string
 	Image     string
 	Version   string
 	Status    string
@@ -165,9 +170,12 @@ func (h *handlers) handleIndex(w http.ResponseWriter, r *http.Request) {
 
 	services := make([]serviceRow, 0, len(summaries))
 	for _, s := range summaries {
+		url, address := serviceLink(h.deps.InstallCfg, s.Name, s.Subdomain)
 		services = append(services, serviceRow{
 			Name:      s.Name,
 			Subdomain: s.Subdomain,
+			URL:       url,
+			Address:   address,
 			Image:     s.Image,
 			Status:    s.Status,
 			IsAdmin:   isAdmin,
@@ -203,9 +211,12 @@ func (h *handlers) handleServices(w http.ResponseWriter, r *http.Request) {
 
 	services := make([]serviceRow, 0, len(withUptime))
 	for _, s := range withUptime {
+		url, address := serviceLink(h.deps.InstallCfg, s.Name, s.Subdomain)
 		services = append(services, serviceRow{
 			Name:      s.Name,
 			Subdomain: s.Subdomain,
+			URL:       url,
+			Address:   address,
 			Image:     s.Image,
 			Status:    s.Status,
 			Uptime:    formatUptime(s.Status, s.StartedAt),
@@ -461,6 +472,7 @@ func (h *handlers) handleServiceDetail(w http.ResponseWriter, r *http.Request) {
 		uptime = formatUptime(status, detail.StartedAt)
 	}
 
+	detailURL, detailAddress := serviceLink(h.deps.InstallCfg, name, detail.Subdomain)
 	sess, _ := auth.SessionFromContext(ctx)
 	web.Render(w, h.pages["service-detail"], "base.html", struct {
 		serviceDetailData
@@ -471,6 +483,8 @@ func (h *handlers) handleServiceDetail(w http.ResponseWriter, r *http.Request) {
 			Name:      name,
 			NameJSON:  nameJSON,
 			Subdomain: detail.Subdomain,
+			URL:       detailURL,
+			Address:   detailAddress,
 			Image:     detail.Image,
 			Version:   version,
 			Status:    status,
@@ -612,4 +626,12 @@ func (h *handlers) handleServiceLogsStream(w http.ResponseWriter, r *http.Reques
 			}
 		}
 	}
+}
+
+// serviceLink is where a service is reached (href) and how to show it (no
+// scheme): its subdomain, or the path the guest runtime serves it under.
+func serviceLink(cfg install.Config, name, subdomain string) (href, shown string) {
+	href = cfg.URLFor(name, subdomain)
+	shown = strings.TrimPrefix(strings.TrimPrefix(href, "https://"), "http://")
+	return href, shown
 }
