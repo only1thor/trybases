@@ -116,3 +116,12 @@ func (ExecRunner) Cmdline(pid int) string {
 	}
 	return strings.TrimSpace(strings.ReplaceAll(string(b), "\x00", " "))
 }
+
+// BootID returns the kernel's boot id.
+func (ExecRunner) BootID() string {
+	b, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	if err != nil {
+		return "unknown"
+	}
+	return strings.TrimSpace(string(b))
+}

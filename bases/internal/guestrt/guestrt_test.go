@@ -22,6 +22,7 @@ type fakeRunner struct {
 	children map[int]int
 	nextPID  int
 	cmdlines map[int][]string // successive Cmdline answers per pid (last one sticks)
+	bootID   string
 	signals  []string
 	// execResult is returned for Run calls whose first arg is "nsenter".
 	execOut, execErr string
@@ -92,6 +93,15 @@ func (f *fakeRunner) Signal(pid int, sig syscall.Signal) error {
 		}
 	}
 	return nil
+}
+
+func (f *fakeRunner) BootID() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.bootID == "" {
+		return "boot-1"
+	}
+	return f.bootID
 }
 
 func (f *fakeRunner) Cmdline(pid int) string {
@@ -382,5 +392,28 @@ func TestStartWaitsForInit(t *testing.T) {
 	f.mu.Unlock()
 	if len(left) != 1 || left[0] != initCmdline {
 		t.Fatalf("Start returned before init was running; remaining answers %v", left)
+	}
+}
+
+// After a reboot a stale pid file may name an unrelated live process: the
+// pid file carries the boot id, and a different boot id means stopped.
+func TestStalePIDFromEarlierBootIsStopped(t *testing.T) {
+	t.Parallel()
+	rt, f := newTestRuntime(t)
+	ctx := context.Background()
+	_ = rt.Create(ctx, "w", "alpine")
+	_ = rt.Start(ctx, "w")
+	if st, _ := rt.State(ctx, "w"); st != StatusRunning {
+		t.Fatalf("State = %q; want Running", st)
+	}
+	f.mu.Lock()
+	f.bootID = "another-boot"
+	f.mu.Unlock()
+	if st, _ := rt.State(ctx, "w"); st != StatusStopped {
+		t.Fatalf("State after reboot = %q; want Stopped", st)
+	}
+	n := len(f.spawned)
+	if err := rt.Start(ctx, "w"); err != nil || len(f.spawned) != n+1 {
+		t.Fatalf("Start after reboot: err=%v spawned %d->%d", err, n, len(f.spawned))
 	}
 }

@@ -306,3 +306,40 @@ func taskScript(bf *basefile.Basefile, key string) string {
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'"
 }
+
+// Resume starts every service recorded as running whose container is not
+// running, e.g. after the machine rebooted (the guest runtime in the browser
+// demo, where a page reload reboots). Failures are reported through progress
+// and do not stop the others.
+func Resume(ctx context.Context, deps Deps, progress func(string)) {
+	rows, err := deps.DB.QueryContext(ctx, "SELECT name FROM services WHERE status='running' ORDER BY name")
+	if err != nil {
+		progress(fmt.Sprintf("resume: listing services: %v", err))
+		return
+	}
+	var names []string
+	for rows.Next() {
+		var n string
+		if rows.Scan(&n) == nil {
+			names = append(names, n)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		progress(fmt.Sprintf("resume: listing services: %v", err))
+	}
+	_ = rows.Close()
+	for _, name := range names {
+		state, err := deps.Incus.State(ctx, name)
+		if err != nil {
+			progress(fmt.Sprintf("resume %s: %v", name, err))
+			continue
+		}
+		if state == "Running" {
+			continue
+		}
+		progress(fmt.Sprintf("resume: starting %s", name))
+		if err := Start(ctx, name, deps, progress); err != nil {
+			progress(fmt.Sprintf("resume %s: %v", name, err))
+		}
+	}
+}

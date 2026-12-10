@@ -9,7 +9,18 @@ if ! command -v unshare >/dev/null || ! command -v nsenter >/dev/null || ! ip -V
   apk add -q --no-network --allow-untrusted --force-non-repository $P/apk/*.apk >/dev/null 2>&1 || true
 fi
 mkdir -p /var/lib/bases
-mountpoint -q /var/lib/bases || mount -t tmpfs -o size=1g tmpfs /var/lib/bases
+if ! mountpoint -q /var/lib/bases; then
+  if mountpoint -q /data; then
+    # The persistent data disk (ext4, kept in the browser): bases' database,
+    # containers and service data survive a reload. Container layers need a
+    # real filesystem, not the overlay root.
+    mkdir -p /data/bases && mount --bind /data/bases /var/lib/bases
+    log "state on the persistent disk"
+  else
+    mount -t tmpfs -o size=1g tmpfs /var/lib/bases
+    log "state in memory (no data disk)"
+  fi
+fi
 if [ ! -d /var/lib/bases/rt/images/alpine/etc ]; then
   log "unpacking container image"
   mkdir -p /var/lib/bases/rt/images/alpine

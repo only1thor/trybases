@@ -904,3 +904,40 @@ func TestStop_ClearsStartedAt(t *testing.T) {
 		t.Errorf("started_at: got %q, want NULL after Stop", *startedAt)
 	}
 }
+
+// Resume brings back services marked running whose containers are not (the
+// guest runtime after the browser tab reloads: the machine rebooted).
+func TestResume_StartsRunningServicesWithStoppedContainers(t *testing.T) {
+	t.Parallel()
+	incus := &mockIncus{stateVal: "Stopped", waitIPVal: "10.0.3.2"}
+	caddy := &mockCaddy{}
+	deps, cleanup := testDeps(t, incus, caddy)
+	defer cleanup()
+	insertService(t, deps, makeBasefile(t), statusRunning)
+	if _, err := deps.DB.Exec(`INSERT INTO services (name, subdomain, source_path, image, status) VALUES ('files','files.bases.test','/x','alpine','stopped')`); err != nil {
+		t.Fatal(err)
+	}
+	lifecycle.Resume(context.Background(), deps, func(string) {})
+	got := strings.Join(incus.calls, " ")
+	if !strings.Contains(got, "Start(marki)") {
+		t.Errorf("marki not started: %s", got)
+	}
+	if strings.Contains(got, "files") {
+		t.Errorf("stopped service touched: %s", got)
+	}
+	if dbStatus(t, deps) != statusRunning {
+		t.Errorf("status = %q", dbStatus(t, deps))
+	}
+}
+
+func TestResume_LeavesRunningContainersAlone(t *testing.T) {
+	t.Parallel()
+	incus := &mockIncus{stateVal: "Running"}
+	deps, cleanup := testDeps(t, incus, &mockCaddy{})
+	defer cleanup()
+	insertService(t, deps, makeBasefile(t), statusRunning)
+	lifecycle.Resume(context.Background(), deps, func(string) {})
+	if got := strings.Join(incus.calls, " "); strings.Contains(got, "Start(") || strings.Contains(got, "Exec(") {
+		t.Errorf("running container was restarted: %s", got)
+	}
+}

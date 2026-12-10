@@ -22,7 +22,14 @@ const mark = (k) => { demo.timings[k] = Math.round(performance.now() - t0); };
 const jar = new CookieJar(localStorage, "bases-demo-cookies");
 let vm = null;
 
-async function boot() {
+/** The persistent data disk's store name (IndexedDB, this origin only). */
+const DISK_NAME = "basesdemo";
+/** Set by the Reset button; consumed by the next boot, before the disk is opened. */
+const RESET_KEY = "bases-demo-reset";
+/** One tab runs the server (the data disk must have one writer); others show it. */
+const LOCK = "bases-demo-server";
+
+async function start() {
 	if (!("serviceWorker" in navigator)) throw new Error("This browser has no Service Workers.");
 	if (typeof WebAssembly.Suspending !== "function") throw new Error("This browser has no JSPI (WebAssembly.Suspending).");
 	// The worker takes requests only once it controls this origin.
@@ -31,12 +38,53 @@ async function boot() {
 	await navigator.serviceWorker.ready;
 	log(`service worker ${reg.active ? "active" : "installing"}`);
 	mark("sw");
+	if (!navigator.locks) return boot();
+	await navigator.locks.request(LOCK, { ifAvailable: true }, async (lock) => {
+		if (!lock) return follow();
+		await boot();
+		await new Promise(() => {}); // hold the lock while this tab lives
+	});
+}
 
+/** Another tab runs the server: show it through the relay instead. */
+function follow() {
+	demo.state = "follower";
+	log("the server is running in another tab of this browser");
+	status("Your server is running in another tab. Keep that tab open.");
+	$("reset").hidden = true;
+	$("open").hidden = false;
+	document.body.classList.add("ready");
+	$("app").src = "/";
+}
+
+/** Delete the saved server if the Reset button asked for it. */
+async function resetIfAsked() {
+	if (localStorage.getItem(RESET_KEY) !== "1") return;
+	localStorage.removeItem(RESET_KEY);
+	jar.cookies = [];
+	jar.save();
+	const names = new Set([`kwdisk:${DISK_NAME}-v1`]);
+	for (const d of (await indexedDB.databases?.()) ?? []) if (d.name?.includes(DISK_NAME)) names.add(d.name);
+	for (const name of names) {
+		await new Promise((ok, fail) => {
+			const r = indexedDB.deleteDatabase(name);
+			r.onsuccess = r.onblocked = () => ok();
+			r.onerror = () => fail(r.error);
+		});
+	}
+	log(`server reset: deleted ${[...names].join(", ")}`);
+}
+
+async function boot() {
+	await resetIfAsked();
 	status("Booting Linux…");
 	const origin = location.origin;
 	vm = await createKernel({
 		distro: `${origin}/img/alpine.erofs`,
-		disks: [{ kind: "http", url: `${origin}/img/payload.ext4`, readOnly: true }],
+		disks: [
+			{ kind: "http", url: `${origin}/img/payload.ext4`, readOnly: true }, // /dev/wdb
+			{ kind: "data", template: "bundled", name: DISK_NAME }, // /data, kept in IndexedDB
+		],
 		log: (m) => log(`kernel: ${m}`),
 	});
 	vm.onOutput?.(() => {});
@@ -107,7 +155,13 @@ async function onRelay(event) {
 	}
 }
 
-boot().catch((err) => {
+$("reset").addEventListener("click", () => {
+	if (!confirm("Reset your server? This deletes its users, passkey registrations and installed services in this browser.")) return;
+	localStorage.setItem(RESET_KEY, "1");
+	location.reload();
+});
+
+start().catch((err) => {
 	demo.state = "failed";
 	demo.error = String(err?.stack ?? err);
 	status(`Could not start: ${err.message ?? err}`);

@@ -82,6 +82,8 @@ type Runner interface {
 	Signal(pid int, sig syscall.Signal) error
 	// Cmdline returns the process's argv joined with spaces ("" if gone).
 	Cmdline(pid int) string
+	// BootID identifies the current boot of the machine (pids do not survive one).
+	BootID() string
 }
 
 // Runtime is the guest container runtime.
@@ -306,7 +308,12 @@ func (r *Runtime) initPID(name string) int {
 	if err != nil {
 		return 0
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	// "<pid> <boot id>": a pid from an earlier boot names nothing of ours.
+	fields := strings.Fields(string(b))
+	if len(fields) != 2 || fields[1] != r.Runner.BootID() {
+		return 0
+	}
+	pid, err := strconv.Atoi(fields[0])
 	if err != nil || pid <= 0 || !r.Runner.Alive(pid) {
 		return 0
 	}
@@ -459,7 +466,7 @@ func (r *Runtime) Start(ctx context.Context, name string) (err error) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if err = os.WriteFile(filepath.Join(r.dir(name), "pid"), []byte(strconv.Itoa(pid)), 0o600); err != nil {
+	if err = os.WriteFile(filepath.Join(r.dir(name), "pid"), []byte(strconv.Itoa(pid)+" "+r.Runner.BootID()), 0o600); err != nil {
 		_ = r.Runner.Signal(pid, syscall.SIGKILL)
 		return fmt.Errorf("starting %q: %w", name, err)
 	}

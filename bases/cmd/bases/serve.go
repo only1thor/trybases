@@ -179,6 +179,10 @@ func Serve(ctx context.Context, cmd *cli.Command) error {
 	}
 	srv := server.New(deps)
 	defer srv.Close()
+	if cfg.IsGuestRuntime() {
+		// A browser reload reboots the guest: bring back what was running.
+		go lifecycle.Resume(ctx, lcDeps, func(s string) { log.Printf("%s", s) })
+	}
 	if be.router != nil {
 		routerAddr := routerListen(cfg)
 		log.Printf("guest runtime: routing %s on %s (services under %s)", cfg.BaseURL(), routerAddr, pathrouter.Prefix)
