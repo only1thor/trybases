@@ -50,6 +50,7 @@ async function boot() {
 	if (r.exitCode !== 0) throw new Error(`boot.sh exited ${r.exitCode}`);
 	mark("bases");
 	demo.exec = async (script) => vm.exec("sh", ["-c", script], { user: "root", timeout: 300000 });
+	demo.logs = async (n = 40) => (await demo.exec(`tail -n ${n} /var/log/bases.log`)).stdout;
 	demo.state = "ready";
 	status("Your server is running.");
 	$("open").hidden = false;
@@ -77,11 +78,17 @@ async function onRelay(event) {
 		headers.set("X-Forwarded-Host", location.host);
 		const cookie = jar.header(url.pathname);
 		if (cookie) headers.set("X-Bases-Cookie", cookie);
+		if (d.method !== "GET" && d.method !== "HEAD") {
+			const ct = d.headers.find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
+			const kind = d.body == null ? "none" : Object.prototype.toString.call(d.body);
+			console.log(`[relay] ${d.method} ${url.pathname} body=${d.body?.byteLength ?? 0} bytes (${kind}) type=${ct}`);
+		}
 		const res = await vm.fetch(`http://localhost:${ROUTER_PORT}${d.path}`, {
 			method: d.method, headers, body: d.body ?? undefined,
 		});
 		const sc = res.headers.get("x-bases-set-cookie");
 		if (sc) jar.store(JSON.parse(atob(sc)), url.pathname);
+		if (res.status >= 400) console.warn(`[relay] ${d.method} ${url.pathname} -> ${res.status}`);
 		port.postMessage({ t: "head", status: res.status, statusText: res.statusText, headers: [...res.headers] });
 		if (res.body) {
 			const reader = res.body.getReader();

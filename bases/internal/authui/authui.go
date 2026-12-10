@@ -326,6 +326,7 @@ func (h *handler) postRegister(w http.ResponseWriter, r *http.Request) {
 		Credential json.RawMessage `json:"credential"`
 	}
 	if decErr := json.NewDecoder(r.Body).Decode(&req); decErr != nil {
+		log.Printf("authui: postRegister: decoding body: %v", decErr)
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
