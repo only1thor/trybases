@@ -30,6 +30,7 @@ db: /var/lib/bases/bases.db
 listen: 127.0.0.1:8090
 runtime: guest
 router_listen: 127.0.0.1:8080
+local_basefiles: /srv/basefiles
 Y
 fi
 if ! pgrep -f 'bases --config /etc/bases.yaml serve' >/dev/null; then

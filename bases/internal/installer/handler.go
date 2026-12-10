@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"embed"
+	"errors"
 	"fmt"
 	"html/template"
 	"log"
@@ -107,24 +108,12 @@ func (inst *Installer) handleInstall(w http.ResponseWriter, r *http.Request) {
 
 func (inst *Installer) handleInstallPreview(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	source := r.FormValue("source")
-	source = expandShorthand(source)
 	isHTMX := web.IsHTMXRequest(r)
-
-	if !basefile.IsGitURL(source) {
-		inst.serveInstallError(w, r, isHTMX, "Source must be a git URL (https://\u2026) or owner/repo shorthand", "")
+	bf, source, err := inst.previewSource(r.Context(), r.FormValue("source"))
+	if errors.Is(err, errNotBundled) {
+		inst.serveInstallError(w, r, isHTMX, "Source must be a git URL (https://\u2026) or owner/repo shorthand."+inst.bundledHint(), "")
 		return
 	}
-
-	parsePreview := inst.deps.InstallCfg.ParseURLPreview
-	if parsePreview == nil {
-		parsePreview = basefile.ParseFromURLPreview
-	}
-	cloneRoot := inst.deps.InstallCfg.SourcesDir
-	if cloneRoot == "" {
-		cloneRoot = defaultSourcesDir
-	}
-	bf, err := parsePreview(r.Context(), source, cloneRoot)
 	if err != nil {
 		log.Printf("install preview: %v", err)
 		summary, detail := web.Humanize(err)
@@ -147,6 +136,14 @@ func (inst *Installer) handleInstallRun(w http.ResponseWriter, r *http.Request) 
 	if err := services.ValidateServiceName(prefix); err != nil {
 		inst.serveInstallError(w, r, isHTMX, "Invalid service name: must be lowercase alphanumeric with hyphens, 1-63 characters", "")
 		return
+	}
+	if inst.localBasefiles() != "" && !basefile.IsGitURL(source) {
+		p, ok := inst.bundledPath(source)
+		if !ok {
+			inst.serveInstallError(w, r, isHTMX, "Source must be a git URL or a bundled app."+inst.bundledHint(), "")
+			return
+		}
+		source = p
 	}
 	subdomain := prefix + "." + inst.deps.Config.Domain
 
@@ -347,11 +344,7 @@ func (inst *Installer) handleInstallCleanup(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	parsePreview := inst.deps.InstallCfg.ParseURLPreview
-	if parsePreview == nil {
-		parsePreview = basefile.ParseFromURLPreview
-	}
-	bf, err := parsePreview(r.Context(), source, sourcesDir)
+	bf, source, err := inst.previewSource(r.Context(), source)
 	if err != nil {
 		log.Printf("install preview after cleanup: %v", err)
 		summary, detail := web.Humanize(err)
@@ -360,4 +353,3 @@ func (inst *Installer) handleInstallCleanup(w http.ResponseWriter, r *http.Reque
 	}
 	inst.serveInstallPreview(w, r, isHTMX, &previewData{Name: bf.Name, Image: bf.Image, Version: bf.Version, SubdomainPrefix: bf.Name, Domain: inst.deps.Config.Domain, SourcePath: source})
 }
-

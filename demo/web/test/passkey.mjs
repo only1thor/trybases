@@ -56,6 +56,26 @@ try {
 	check("session cookie kept by the relay jar", jar.length > 0, jar.map((c) => c.name).join(", "));
 	const visible = await tab.evaluate(() => document.cookie);
 	check("cookies not visible to page JS", visible === "", `document.cookie=${JSON.stringify(visible)}`);
+
+	// Install a bundled app from the UI by name (no git clone: the guest is offline).
+	await tab.goto(`${origin}/install`);
+	await tab.fill("#source", "nope");
+	await tab.click("button:has-text(\"Preview\")");
+	await tab.waitForSelector("text=Bundled apps you can install by name", { timeout: 30000 });
+	check("unknown name lists bundled apps", /marki/.test(await tab.textContent("#install-region")));
+	await tab.fill("#source", "marki");
+	await tab.click("button:has-text(\"Preview\")");
+	await tab.waitForSelector("#subdomain", { timeout: 30000 });
+	check("preview of bundled marki", (await tab.inputValue("#subdomain")) === "marki");
+	const tInstall = Date.now();
+	await tab.click("button:has-text(\"Install\")");
+	await tab.waitForFunction(() => /Done\.|is running|failed|error/i.test(document.body.innerText) || location.pathname === "/services", null, { timeout: 180000 });
+	const progress = await tab.evaluate(() => document.body.innerText);
+	check("install from the UI finishes", /Done\.|is running/.test(progress) || new URL(tab.url()).pathname === "/services", `${((Date.now() - tInstall) / 1000).toFixed(1)}s`);
+	await tab.goto(`${origin}/services`);
+	check("marki listed under services", /marki/.test(await tab.textContent("body")));
+	const svc = await tab.goto(`${origin}/s/marki/`);
+	check("marki served at /s/marki/", svc.status() === 200 && /Welcome to your wiki/.test(await tab.content()));
 } finally {
 	await browser.close();
 	server.close();

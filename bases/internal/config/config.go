@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 	"os/user"
-	"strings"
 	"strconv"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -42,6 +42,10 @@ type Config struct {
 	PublicURL string `yaml:"public_url"`
 	// RouterListen is where the guest runtime's path router listens (default :8080).
 	RouterListen string `yaml:"router_listen"`
+	// LocalBasefiles is a directory of bundled apps (<dir>/<name>/Basefile)
+	// that the install form accepts by name, without a git clone (the offline
+	// browser demo). Empty disables it.
+	LocalBasefiles string `yaml:"local_basefiles"`
 }
 
 // ResolveOwner resolves a username to its UID and GID. If name is empty, it
