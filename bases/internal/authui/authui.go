@@ -221,7 +221,7 @@ func (h *handler) getRegister(w http.ResponseWriter, r *http.Request) {
 		ServiceName string
 		Title       string
 	}{
-		LoginURL:    "https://" + h.domain + "/auth/login",
+		LoginURL:    "/auth/login",
 		NewUser:     newUser,
 		ServiceName: serviceName,
 		Title:       title,
@@ -386,7 +386,7 @@ func (h *handler) postRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "https://"+h.domain+"/auth/login", http.StatusSeeOther)
+	http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
 }
 
 func truncateToken(token string) string {

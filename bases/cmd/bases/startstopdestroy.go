@@ -6,10 +6,8 @@ import (
 	"fmt"
 
 	"bases/internal/authstore"
-	"bases/internal/caddy"
 	"bases/internal/config"
 	"bases/internal/db"
-	"bases/internal/incus"
 	"bases/internal/lifecycle"
 
 	"github.com/urfave/cli/v3"
@@ -33,12 +31,11 @@ func StartStopDestroy(ctx context.Context, cmd *cli.Command) error {
 	}
 	name := cmd.Args().First()
 
-	incusClient, err := incus.New()
+	be, err := newBackends(cfg)
 	if err != nil {
-		return fmt.Errorf("connecting to Incus: %w", err)
+		return err
 	}
-
-	caddyClient := caddy.New("http://localhost:2019")
+	incusClient, caddyClient := be.containers, be.routes
 	lcSourcesDir := cfg.SourcesDir
 	if lcSourcesDir == "" {
 		lcSourcesDir = defaultSourcesDir

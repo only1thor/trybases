@@ -268,7 +268,7 @@ func TestPostRegister_ValidSubmission(t *testing.T) {
 	if resp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("POST /register: want 303, got %d", resp.StatusCode)
 	}
-	wantLoc := "https://bases.test/auth/login"
+	wantLoc := "/auth/login"
 	if got := resp.Header.Get("Location"); got != wantLoc {
 		t.Errorf("Location: got %q, want %q", got, wantLoc)
 	}

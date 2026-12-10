@@ -140,3 +140,22 @@ func TestResolveOwner_NonexistentUser(t *testing.T) {
 		t.Fatal("expected error for nonexistent user, got nil")
 	}
 }
+
+func TestBaseURL(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		cfg  Config
+		want string
+	}{
+		{Config{Domain: "bases.example"}, "https://bases.example"},
+		{Config{Domain: "try.bas.es", PublicURL: "http://localhost:8080/"}, "http://localhost:8080"},
+	}
+	for _, c := range cases {
+		if got := c.cfg.BaseURL(); got != c.want {
+			t.Errorf("BaseURL() = %q; want %q", got, c.want)
+		}
+	}
+	if (&Config{}).IsGuestRuntime() || !(&Config{Runtime: RuntimeGuest}).IsGuestRuntime() {
+		t.Error("IsGuestRuntime wrong")
+	}
+}

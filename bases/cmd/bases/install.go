@@ -10,10 +10,8 @@ import (
 
 	"bases/internal/authstore"
 	"bases/internal/basefile"
-	"bases/internal/caddy"
 	"bases/internal/config"
 	"bases/internal/db"
-	"bases/internal/incus"
 	"bases/internal/install"
 
 	"github.com/urfave/cli/v3"
@@ -59,12 +57,11 @@ func Install(ctx context.Context, cmd *cli.Command) error {
 		subdomain = defaultSubdomain
 	}
 
-	incusClient, err := incus.New()
+	be, err := newBackends(cfg)
 	if err != nil {
-		return fmt.Errorf("connecting to Incus: %w", err)
+		return err
 	}
-
-	caddyClient := caddy.New("http://localhost:2019")
+	incusClient, caddyClient := be.containers, be.routes
 
 	ownerUID, ownerGID, err := config.ResolveOwner(cfg.Owner)
 	if err != nil {
@@ -79,6 +76,7 @@ func Install(ctx context.Context, cmd *cli.Command) error {
 		OwnerUID:   ownerUID,
 		OwnerGID:   ownerGID,
 	}
+	installCfg.ServiceURL = be.serviceURL
 	deps := install.Deps{
 		Incus:       incusClient,
 		Caddy:       caddyClient,

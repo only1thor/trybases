@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -13,14 +14,13 @@ import (
 
 	"bases/internal/authstore"
 	"bases/internal/authui"
-	"bases/internal/caddy"
 	"bases/internal/config"
 	"bases/internal/db"
 	"bases/internal/healthcheck"
-	"bases/internal/incus"
 	"bases/internal/install"
 	"bases/internal/lifecycle"
 	"bases/internal/oidcprovider"
+	"bases/internal/pathrouter"
 	"bases/internal/server"
 	"bases/internal/web"
 
@@ -55,12 +55,12 @@ func Serve(ctx context.Context, cmd *cli.Command) error {
 		cfg.EmbeddedAuth.SigningKey = signingKey
 		cfg.EmbeddedAuth.ManagementClientID = clientID
 		cfg.EmbeddedAuth.ManagementClientSecret = clientSecret
-		cfg.EmbeddedAuth.Issuer = "https://" + cfg.Domain
-		cfg.EmbeddedAuth.ManagementRedirectURIs = []string{"https://" + cfg.Domain + "/auth/callback"}
+		cfg.EmbeddedAuth.Issuer = cfg.BaseURL()
+		cfg.EmbeddedAuth.ManagementRedirectURIs = []string{cfg.BaseURL() + "/auth/callback"}
 		cfg.OIDC.Issuer = cfg.EmbeddedAuth.Issuer
 		cfg.OIDC.ClientID = cfg.EmbeddedAuth.ManagementClientID
 		cfg.OIDC.ClientSecret = cfg.EmbeddedAuth.ManagementClientSecret
-		cfg.OIDC.RedirectURI = "https://" + cfg.Domain + "/auth/callback"
+		cfg.OIDC.RedirectURI = cfg.BaseURL() + "/auth/callback"
 		if err = config.Save(cmd.String("config"), cfg); err != nil {
 			return fmt.Errorf("saving config with embedded auth keys: %w", err)
 		}
@@ -70,11 +70,11 @@ func Serve(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return fmt.Errorf("parsing listen address %q: %w", cfg.Listen, err)
 	}
-	incusClient, err := incus.New()
+	be, err := newBackends(cfg)
 	if err != nil {
-		return fmt.Errorf("connecting to Incus: %w", err)
+		return err
 	}
-	caddyClient := caddy.New("http://localhost:2019")
+	incusClient, caddyClient := be.containers, be.routes
 	sourcesDir := cfg.SourcesDir
 	if sourcesDir == "" {
 		sourcesDir = defaultSourcesDir
@@ -95,6 +95,7 @@ func Serve(ctx context.Context, cmd *cli.Command) error {
 		OwnerUID:   ownerUID,
 		OwnerGID:   ownerGID,
 	}
+	installCfg.ServiceURL = be.serviceURL
 	userStore := authstore.NewUserStore(database)
 	inviteStore := authstore.NewInviteStore(database)
 	credStore := authstore.NewCredentialStore(database)
@@ -134,9 +135,9 @@ func Serve(ctx context.Context, cmd *cli.Command) error {
 
 	// Construct RealCeremony (rpID = main domain, origin = main domain).
 	ceremony, err := authui.NewRealCeremony(
-		cfg.Domain,            // rpID
-		cfg.Domain,            // display name
-		"https://"+cfg.Domain, // expected origin
+		cfg.Domain,    // rpID
+		cfg.Domain,    // display name
+		cfg.BaseURL(), // expected origin
 		credStore,
 		userStore,
 		log.Default(),
@@ -173,6 +174,17 @@ func Serve(ctx context.Context, cmd *cli.Command) error {
 	}
 	srv := server.New(deps)
 	defer srv.Close()
+	if be.router != nil {
+		routerAddr := routerListen(cfg)
+		log.Printf("guest runtime: routing %s on %s (services under %s)", cfg.BaseURL(), routerAddr, pathrouter.Prefix)
+		routerSrv := &http.Server{Addr: routerAddr, Handler: be.router, ReadHeaderTimeout: 30 * time.Second}
+		go func() {
+			if rerr := routerSrv.ListenAndServe(); rerr != nil && !errors.Is(rerr, http.ErrServerClosed) {
+				log.Printf("path router: %v", rerr)
+			}
+		}()
+		defer func() { _ = routerSrv.Close() }()
+	}
 	if err := srv.Run(cfg.Listen); err != nil {
 		return fmt.Errorf("server error: %w", err)
 	}

@@ -66,6 +66,11 @@ type Config struct {
 	OwnerUID   int
 	OwnerGID   int
 
+	// ServiceURL returns the public URL of a service (BASE_URL, and the base of
+	// its OIDC redirect URI). Defaults to "https://" + subdomain; the guest
+	// runtime serves services under a path instead.
+	ServiceURL func(name, subdomain string) string
+
 	// ParseURL is called when the source is a git URL (permanent clone).
 	// Defaults to basefile.ParseFromURL. Inject in tests to avoid real clones.
 	ParseURL func(ctx context.Context, url, sourcesDir string) (*basefile.Basefile, string, error)
@@ -304,10 +309,14 @@ func run(ctx context.Context, bf *basefile.Basefile, sourcePath string, cloned b
 	}
 
 	// 7. Inject BASE_URL (always — every service gets its public URL).
+	serviceURL := "https://" + subdomain
+	if cfg.ServiceURL != nil {
+		serviceURL = cfg.ServiceURL(bf.Name, subdomain)
+	}
 	baseURLVarName := bf.Setup.BaseURL
 	progress("Injecting BASE_URL...")
 	if err = deps.Incus.SetEnv(ctx, bf.Name, map[string]string{
-		baseURLVarName: "https://" + subdomain,
+		baseURLVarName: serviceURL,
 	}); err != nil {
 		return rollback(fmt.Errorf("setting BASE_URL: %w", err))
 	}
@@ -316,7 +325,7 @@ func run(ctx context.Context, bf *basefile.Basefile, sourcePath string, cloned b
 	if bf.Setup.Auth.Type == "oidc" && deps.OIDCClients != nil {
 		progress("Registering OIDC client...")
 		auth := bf.Setup.Auth
-		redirectURI := "https://" + subdomain + auth.CallbackPath
+		redirectURI := serviceURL + auth.CallbackPath
 		oidcClient, insertErr := deps.OIDCClients.Insert(ctx, bf.Name, redirectURI)
 		if insertErr != nil {
 			return rollback(fmt.Errorf("registering OIDC client: %w", insertErr))

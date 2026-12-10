@@ -357,7 +357,7 @@ func (h *handlers) handleInviteUser(w http.ResponseWriter, r *http.Request) {
 		web.RenderPartial(w, h.partials, "invite-result", inviteResultData{Error: summary})
 		return
 	}
-	inviteURL := "https://" + h.deps.Config.Domain + "/register?token=" + inv.Token
+	inviteURL := h.deps.Config.BaseURL() + "/register?token=" + inv.Token
 	web.RenderPartial(w, h.partials, "invite-result", inviteResultData{URL: inviteURL})
 }
 
@@ -423,7 +423,7 @@ func (h *handlers) handleUserInvite(w http.ResponseWriter, r *http.Request) {
 		web.RenderPartial(w, h.partials, "signin-link-result", inviteResultData{Error: summary})
 		return
 	}
-	inviteURL := "https://" + h.deps.Config.Domain + "/register?token=" + inv.Token
+	inviteURL := h.deps.Config.BaseURL() + "/register?token=" + inv.Token
 	web.RenderPartial(w, h.partials, "signin-link-result", inviteResultData{URL: inviteURL})
 }
 

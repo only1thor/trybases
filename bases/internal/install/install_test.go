@@ -1284,3 +1284,59 @@ func TestCleanupStale_ExistsError_ReturnsError(t *testing.T) {
 		t.Errorf("Destroy should not be called when Exists fails; calls: %v", incus.calls)
 	}
 }
+
+// TestInstall_ServiceURLOverride verifies that Config.ServiceURL (path-based
+// URLs in the guest runtime) drives BASE_URL and the OIDC redirect URI.
+func TestInstall_ServiceURLOverride(t *testing.T) {
+	t.Parallel()
+	incus := &mockIncus{}
+	caddy := &mockCaddy{}
+	database, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer func() { _ = database.Close() }()
+	deps := install.Deps{
+		Incus:       incus,
+		Caddy:       caddy,
+		DB:          database,
+		OIDCClients: authstore.NewOIDCClientStore(database),
+	}
+	bf := testBF(t, func(b *basefile.Basefile) {
+		b.Setup.Auth = basefile.AuthConfig{
+			Type:         "oidc",
+			CallbackPath: "/auth/callback",
+			Env: basefile.OIDCEnvNames{ //nolint:gosec // test: env var name strings are not credentials
+				Issuer:       "OIDC_ISSUER",
+				ClientID:     "OIDC_CLIENT_ID",
+				ClientSecret: "OIDC_CLIENT_SECRET",
+				CallbackURL:  "OIDC_CALLBACK_URL",
+			},
+		}
+		b.Setup.Data = nil
+	})
+	cfg := testCfg(t.TempDir(), bf)
+	cfg.Issuer = testIssuer
+	cfg.ServiceURL = func(name, subdomain string) string {
+		return "http://localhost:8080/s/" + name + "?sub=" + subdomain
+	}
+	if err := install.Run(context.Background(), "/src/svc", "svc.bases.fismen.no", cfg, deps, noop); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	const want = "http://localhost:8080/s/svc?sub=svc.bases.fismen.no"
+	var baseURL, callback string
+	for _, env := range incus.setEnvMaps {
+		if v, ok := env["BASE_URL"]; ok {
+			baseURL = v
+		}
+		if v, ok := env["OIDC_CALLBACK_URL"]; ok {
+			callback = v
+		}
+	}
+	if baseURL != want {
+		t.Errorf("BASE_URL = %q; want %q", baseURL, want)
+	}
+	if callback != want+"/auth/callback" {
+		t.Errorf("OIDC_CALLBACK_URL = %q; want %q", callback, want+"/auth/callback")
+	}
+}

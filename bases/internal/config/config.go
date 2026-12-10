@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/user"
+	"strings"
 	"strconv"
 
 	"gopkg.in/yaml.v3"
@@ -33,6 +34,14 @@ type Config struct {
 	Owner        string              `yaml:"owner"`
 	OIDC         auth.OIDCConfig     `yaml:"oidc"`
 	EmbeddedAuth oidcprovider.Config `yaml:"embedded_auth"`
+
+	// Runtime selects the container backend: "incus" (default) or "guest" (the
+	// in-machine runtime used by the unkernel browser demo, with path routing).
+	Runtime string `yaml:"runtime"`
+	// PublicURL is the origin users reach bases at; defaults to https://<domain>.
+	PublicURL string `yaml:"public_url"`
+	// RouterListen is where the guest runtime's path router listens (default :8080).
+	RouterListen string `yaml:"router_listen"`
 }
 
 // ResolveOwner resolves a username to its UID and GID. If name is empty, it
@@ -114,3 +123,17 @@ func Load(path string) (*Config, error) {
 
 	return &cfg, nil
 }
+
+// RuntimeGuest selects the in-machine guest runtime (see Config.Runtime).
+const RuntimeGuest = "guest"
+
+// BaseURL returns the origin users reach bases at, without a trailing slash.
+func (c *Config) BaseURL() string {
+	if c.PublicURL != "" {
+		return strings.TrimRight(c.PublicURL, "/")
+	}
+	return "https://" + c.Domain
+}
+
+// IsGuestRuntime reports whether the guest runtime is configured.
+func (c *Config) IsGuestRuntime() bool { return c.Runtime == RuntimeGuest }
