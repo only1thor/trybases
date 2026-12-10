@@ -14,3 +14,9 @@ Source `env.sh` first: repo-local Go/Node/pnpm/Zig and caches (sandbox has no ne
 | `.tools/` | go1.27.5, node 24.24.0 + pnpm 12.14.0 (wrapped with a Nix glibc loader), zig 0.16.0 |
 
 Host extras available: qemu-aarch64 (run arm64 binaries on host), chromium, mke2fs/debugfs.
+
+## Headless browser (never the user's browser)
+
+- `.tools/bin/chrome-headless`: Chrome for Testing headless shell 159 (`.cache/ms-playwright/`), ELF-patched with patchelf to a Nix glibc + library path; JSPI works.
+- `.tools/pw/`: playwright-core (npm). Launch with `executablePath: .tools/bin/chrome-headless`, `--no-sandbox`. `.tools/pw/smoke.mjs` is a smoke test.
+- node and pnpm are patched the same way (no loader wrapper), so `process.execPath` is correct.
