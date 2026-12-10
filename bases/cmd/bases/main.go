@@ -8,11 +8,18 @@ import (
 	"syscall"
 
 	"github.com/urfave/cli/v3"
+
+	"bases/internal/guestrt"
 )
 
 const defaultSourcesDir = "/var/lib/bases/sources"
 
 func main() {
+	// Container init for the guest runtime (unkernel demo); never shown in help.
+	if len(os.Args) > 1 && os.Args[1] == "__init" {
+		guestrt.RunInit()
+		return
+	}
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
 	run(os.Args)
 }
