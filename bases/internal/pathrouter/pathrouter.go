@@ -13,6 +13,7 @@ package pathrouter
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -35,6 +36,39 @@ import (
 
 // Prefix is the path under which services are mounted.
 const Prefix = "/s/"
+
+// Relay mode: the browser demo reaches the router through a Service Worker
+// relay, and browsers neither apply Set-Cookie from responses a Service Worker
+// builds nor show it the Cookie header. Requests marked with RelayHeader carry
+// the page's cookie jar in RelayCookieHeader, and responses carry their
+// Set-Cookie values in RelaySetCookieHeader (EncodeSetCookies) instead.
+const (
+	RelayHeader          = "X-Bases-Relay"
+	RelayCookieHeader    = "X-Bases-Cookie"
+	RelaySetCookieHeader = "X-Bases-Set-Cookie"
+)
+
+// EncodeSetCookies packs Set-Cookie values into one header value.
+func EncodeSetCookies(cookies []string) string {
+	b, _ := json.Marshal(cookies)
+	return base64.StdEncoding.EncodeToString(b)
+}
+
+// DecodeSetCookies reverses EncodeSetCookies.
+func DecodeSetCookies(v string) ([]string, error) {
+	if v == "" {
+		return nil, nil
+	}
+	b, err := base64.StdEncoding.DecodeString(v)
+	if err != nil {
+		return nil, fmt.Errorf("pathrouter: decoding %s: %w", RelaySetCookieHeader, err)
+	}
+	var out []string
+	if err := json.Unmarshal(b, &out); err != nil {
+		return nil, fmt.Errorf("pathrouter: decoding %s: %w", RelaySetCookieHeader, err)
+	}
+	return out, nil
+}
 
 // maxRewriteBody caps the size of bodies buffered for rewriting.
 const maxRewriteBody = 16 << 20
@@ -228,6 +262,7 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		}
 		name, rt, prefix = n, x, Prefix+n
 	}
+	relay := req.Header.Get(RelayHeader) == "1"
 	mgmtPort := r.st.MgmtPort
 	var cp route
 	if rt != nil {
@@ -239,23 +274,31 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	case rt == nil && mgmtPort == "":
 		http.Error(w, "bases is not up yet", http.StatusBadGateway)
 	case rt == nil:
-		r.proxy("localhost:"+mgmtPort, "", "", "", "").ServeHTTP(w, req)
+		r.proxy(relay, "localhost:"+mgmtPort, "", "", "", "").ServeHTTP(w, req)
 	case cp.StoppedPort != "":
-		r.proxy("localhost:"+cp.StoppedPort, "", "/stopped/"+name, "", "").ServeHTTP(w, req)
+		r.proxy(relay, "localhost:"+cp.StoppedPort, "", "/stopped/"+name, "", "").ServeHTTP(w, req)
 	default:
-		r.proxy(cp.Target, prefix, "", cp.Subdomain, name).ServeHTTP(w, req)
+		r.proxy(relay, cp.Target, prefix, "", cp.Subdomain, name).ServeHTTP(w, req)
 	}
 }
 
 // proxy builds a reverse proxy to target. With a non-empty prefix the prefix
 // is stripped from requests and responses are rewritten to live under it.
 // fixedPath, if set, replaces the request path.
-func (r *Router) proxy(target, prefix, fixedPath, subdomain, name string) *httputil.ReverseProxy {
+func (r *Router) proxy(relay bool, target, prefix, fixedPath, subdomain, name string) *httputil.ReverseProxy {
 	p := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(&url.URL{Scheme: "http", Host: target})
 			pr.Out.Host = pr.In.Host
 			pr.SetXForwarded()
+			pr.Out.Header.Del(RelayHeader)
+			pr.Out.Header.Del(RelayCookieHeader)
+			if relay {
+				pr.Out.Header.Del("Cookie")
+				if c := pr.In.Header.Get(RelayCookieHeader); c != "" {
+					pr.Out.Header.Set("Cookie", c)
+				}
+			}
 			if proto := pr.In.Header.Get("X-Forwarded-Proto"); proto != "" {
 				pr.Out.Header.Set("X-Forwarded-Proto", proto)
 			}
@@ -276,9 +319,25 @@ func (r *Router) proxy(target, prefix, fixedPath, subdomain, name string) *httpu
 			http.Error(w, "service unavailable", http.StatusBadGateway)
 		},
 	}
+	var rw *rewriter
 	if prefix != "" {
-		rw := &rewriter{prefix: prefix, hosts: []string{target, subdomain}}
-		p.ModifyResponse = rw.response
+		rw = &rewriter{prefix: prefix, hosts: []string{target, subdomain}}
+	}
+	if rw != nil || relay {
+		p.ModifyResponse = func(resp *http.Response) error {
+			if rw != nil {
+				if err := rw.response(resp); err != nil {
+					return err
+				}
+			}
+			if relay {
+				if cs := resp.Header.Values("Set-Cookie"); len(cs) > 0 {
+					resp.Header.Del("Set-Cookie")
+					resp.Header.Set(RelaySetCookieHeader, EncodeSetCookies(cs))
+				}
+			}
+			return nil
+		}
 	}
 	return p
 }

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func backend(t *testing.T, h http.HandlerFunc) string {
@@ -270,5 +271,56 @@ func TestReloadsRoutesWrittenByAnotherProcess(t *testing.T) {
 	}
 	if got := body(t, get(t, server, "http://x/s/wiki/", nil)); got != "ok" {
 		t.Fatalf("after: body %q", got)
+	}
+}
+
+// In relay mode (requests from the browser page's Service Worker relay, which
+// cannot set or read cookies), cookies travel in X-Bases-* headers.
+func TestRelayModeCookieBridge(t *testing.T) {
+	t.Parallel()
+	mgmt := backend(t, func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "session", Value: "abc", Path: "/", HttpOnly: true, Expires: time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)})
+		http.SetCookie(w, &http.Cookie{Name: "theme", Value: "dark"})
+		_, _ = fmt.Fprintf(w, "cookie=%s", r.Header.Get("Cookie"))
+	})
+	svc := backend(t, func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "sid", Value: "1", Path: "/"})
+		_, _ = fmt.Fprintf(w, "cookie=%s", r.Header.Get("Cookie"))
+	})
+	_, port, _ := strings.Cut(mgmt, ":")
+	r := newRouter(t)
+	ctx := context.Background()
+	_ = r.RegisterMgmtRoute(ctx, "try.bas.es", port)
+	_ = r.AddRoute(ctx, "wiki", "", svc)
+
+	relay := map[string]string{RelayHeader: "1", RelayCookieHeader: "a=1; b=2"}
+	resp := get(t, r, "http://x/", relay)
+	if got := body(t, resp); got != "cookie=a=1; b=2" {
+		t.Fatalf("mgmt saw %q", got)
+	}
+	if len(resp.Header.Values("Set-Cookie")) != 0 {
+		t.Fatalf("Set-Cookie leaked in relay mode: %v", resp.Header.Values("Set-Cookie"))
+	}
+	cookies, err := DecodeSetCookies(resp.Header.Get(RelaySetCookieHeader))
+	if err != nil || len(cookies) != 2 || !strings.Contains(cookies[0], "Expires=Wed, 02 Jan 2030") || !strings.Contains(cookies[0], "HttpOnly") {
+		t.Fatalf("relayed cookies = %q, %v", cookies, err)
+	}
+
+	resp = get(t, r, "http://x/s/wiki/", relay)
+	if got := body(t, resp); got != "cookie=a=1; b=2" {
+		t.Fatalf("service saw %q", got)
+	}
+	cookies, _ = DecodeSetCookies(resp.Header.Get(RelaySetCookieHeader))
+	if len(cookies) != 1 || !strings.Contains(cookies[0], "Path=/s/wiki") {
+		t.Fatalf("service cookie not rewritten before relay encoding: %q", cookies)
+	}
+
+	// Without the relay header, cookies pass as usual and X-Bases-Cookie is ignored.
+	resp = get(t, r, "http://x/", map[string]string{RelayCookieHeader: "evil=1"})
+	if got := body(t, resp); got != "cookie=" {
+		t.Fatalf("non-relay request honoured %s: %q", RelayCookieHeader, got)
+	}
+	if len(resp.Header.Values("Set-Cookie")) != 2 {
+		t.Fatalf("plain Set-Cookie missing: %v", resp.Header)
 	}
 }
