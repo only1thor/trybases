@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The demo shell: boots unkernel with the bases payload, starts bases in the
 // guest, and answers the Service Worker's relayed requests with vm.fetch().
+import "/shell/compat.js";
 import { createKernel } from "/sdk/web.mjs";
 import { CookieJar } from "/shell/cookies.js";
 

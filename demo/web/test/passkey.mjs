@@ -13,6 +13,8 @@ const origin = `http://localhost:${server.address().port}`;
 const browser = await chromium.launch({ executablePath: CHROME, args: ["--no-sandbox"] });
 try {
 	const ctx = await browser.newContext();
+	// SIMULATE_FIREFOX=1: no Request.prototype.body (Firefox), to check the shell's polyfill.
+	if (process.env.SIMULATE_FIREFOX === "1") await ctx.addInitScript(() => { delete Request.prototype.body; });
 	const shell = await ctx.newPage();
 	await shell.goto(`${origin}/shell/`);
 	await shell.waitForFunction(() => ["ready", "failed"].includes(window.basesDemo?.state), null, { timeout: 300000 });
